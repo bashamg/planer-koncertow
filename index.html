@@ -469,6 +469,7 @@
       class="w-full lg:w-[34%] xl:w-[32%] th-panel border-t lg:border-t-0 lg:border-l flex flex-col lg:h-[calc(100vh-102px)]"
     >
       <div class="p-3 border-b th-border space-y-2.5 shrink-0">
+        <!-- Wyszukiwarka tekstowa -->
         <div class="relative">
           <input
             id="gigSearchInput"
@@ -480,6 +481,7 @@
           <i data-lucide="search" class="w-4 h-4 th-muted absolute left-3 top-2.5"></i>
         </div>
 
+        <!-- Tryb grupowania + licznik -->
         <div class="flex items-center justify-between gap-2 text-xs">
           <div class="flex th-card-inner p-0.5 rounded-lg border th-border">
             <button
@@ -498,7 +500,93 @@
             </button>
           </div>
 
-          <span id="visibleGigsCounter" class="text-[11px] th-muted font-medium">0 koncertów</span>
+          <span id="visibleGigsCounter" class="text-[11px] th-muted font-medium whitespace-nowrap">0 koncertów</span>
+        </div>
+
+        <!-- PASEK FILTROWANIA CZASOWEGO (ROK, KWARTAŁ/MIESIĄC/NADCHODZĄCE, ZAKRES OD-DO) -->
+        <div class="th-card-inner border th-border rounded-xl p-2.5 space-y-2 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold th-accent-text flex items-center gap-1.5">
+              <i data-lucide="calendar-range" class="w-3.5 h-3.5"></i>
+              Filtr okresu czasu
+            </span>
+            <button
+              type="button"
+              onclick="resetTimeFilters()"
+              class="text-[11px] th-muted hover:opacity-100 underline font-medium"
+              title="Wyczyść filtry dat"
+            >
+              Resetuj czas
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="yearFilterSelect" class="block text-[10px] th-muted mb-0.5">Rok</label>
+              <select
+                id="yearFilterSelect"
+                onchange="onTimeFilterChange()"
+                class="w-full th-input border rounded-lg px-2 py-1.5 text-xs"
+              >
+                <option value="ALL">Wszystkie lata</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="periodFilterSelect" class="block text-[10px] th-muted mb-0.5">Okres / Kwartał / Miesiąc</label>
+              <select
+                id="periodFilterSelect"
+                onchange="onTimeFilterChange()"
+                class="w-full th-input border rounded-lg px-2 py-1.5 text-xs"
+              >
+                <option value="ALL">Cały rok / Wszystkie</option>
+                <option value="UPCOMING">⏭️ Nadchodzące (od dziś)</option>
+                <option value="PAST">⏮️ Minione (do wczoraj)</option>
+                <optgroup label="Kwartały">
+                  <option value="Q1">Q1 (Styczeń – Marzec)</option>
+                  <option value="Q2">Q2 (Kwiecień – Czerwiec)</option>
+                  <option value="Q3">Q3 (Lipiec – Wrzesień)</option>
+                  <option value="Q4">Q4 (Październik – Grudzień)</option>
+                </optgroup>
+                <optgroup label="Miesiące">
+                  <option value="M01">Styczeń</option>
+                  <option value="M02">Luty</option>
+                  <option value="M03">Marzec</option>
+                  <option value="M04">Kwiecień</option>
+                  <option value="M05">Maj</option>
+                  <option value="M06">Czerwiec</option>
+                  <option value="M07">Lipiec</option>
+                  <option value="M08">Sierpień</option>
+                  <option value="M09">Wrzesień</option>
+                  <option value="M10">Październik</option>
+                  <option value="M11">Listopad</option>
+                  <option value="M12">Grudzień</option>
+                </optgroup>
+              </select>
+            </div>
+          </div>
+
+          <!-- Opcjonalny własny zakres dat (od - do) -->
+          <div class="grid grid-cols-2 gap-2 pt-0.5">
+            <div>
+              <label for="dateFromInput" class="block text-[10px] th-muted mb-0.5">Data od</label>
+              <input
+                id="dateFromInput"
+                type="date"
+                onchange="onTimeFilterChange()"
+                class="w-full th-input border rounded-lg px-2 py-1 text-[11px]"
+              />
+            </div>
+            <div>
+              <label for="dateToInput" class="block text-[10px] th-muted mb-0.5">Data do</label>
+              <input
+                id="dateToInput"
+                type="date"
+                onchange="onTimeFilterChange()"
+                class="w-full th-input border rounded-lg px-2 py-1 text-[11px]"
+              />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -593,6 +681,9 @@
             </h3>
             <p id="settingsSyncInfo" class="text-xs th-muted mt-0.5">
               Wszystkie zmiany automatycznie zapisują się w bazie zespołu. Możesz też wymusić ręczną synchronizację.
+            </p>
+            <p class="text-[11px] th-muted mt-1 font-mono">
+              URL: https://lyshrizbchrebpghswpl.supabase.co • Tabela: app_state (main_band_state)
             </p>
           </div>
 
@@ -1684,6 +1775,7 @@
         updateActiveStyleSummary();
         updateClubsBadge();
         populateTourFilterSelect();
+        populateYearFilterSelect();
         renderAll();
         lucide.createIcons();
       }
@@ -2253,7 +2345,7 @@
     }
 
     // =========================================================
-    // 10. MINI-TRASY, FILTROWANIE I RENDEROWANIE LISTY + MAPY
+    // 10. MINI-TRASY, FILTROWANIE CZASOWE I RENDEROWANIE LISTY + MAPY
     // =========================================================
     function getUniqueTourNames() {
       const set = new Set();
@@ -2285,6 +2377,95 @@
       if ([...select.options].some((o) => o.value === currentVal)) {
         select.value = currentVal;
       }
+    }
+
+    function populateYearFilterSelect() {
+      const select = document.getElementById('yearFilterSelect');
+      if (!select) return;
+      const currentVal = select.value;
+
+      const yearsSet = new Set(['2025', '2026', '2027']);
+      gigs.forEach((g) => {
+        if (g.date && /^\d{4}-\d{2}-\d{2}$/.test(g.date)) {
+          yearsSet.add(g.date.slice(0, 4));
+        }
+      });
+
+      const sortedYears = Array.from(yearsSet).sort((a, b) => a.localeCompare(b));
+      select.innerHTML = `<option value="ALL">Wszystkie lata</option>`;
+      sortedYears.forEach((yr) => {
+        const opt = document.createElement('option');
+        opt.value = yr;
+        opt.textContent = yr;
+        select.appendChild(opt);
+      });
+
+      if ([...select.options].some((o) => o.value === currentVal)) {
+        select.value = currentVal;
+      }
+    }
+
+    function onTimeFilterChange() {
+      renderAll();
+    }
+
+    function resetTimeFilters() {
+      const yearSel = document.getElementById('yearFilterSelect');
+      const periodSel = document.getElementById('periodFilterSelect');
+      const fromInp = document.getElementById('dateFromInput');
+      const toInp = document.getElementById('dateToInput');
+
+      if (yearSel) yearSel.value = 'ALL';
+      if (periodSel) periodSel.value = 'ALL';
+      if (fromInp) fromInp.value = '';
+      if (toInp) toInp.value = '';
+
+      renderAll();
+      showToast('Zresetowano filtry okresu czasu.', '🗓️');
+    }
+
+    function matchesTimeFilters(gig) {
+      const yearVal = document.getElementById('yearFilterSelect')?.value || 'ALL';
+      const periodVal = document.getElementById('periodFilterSelect')?.value || 'ALL';
+      const dateFrom = document.getElementById('dateFromInput')?.value || '';
+      const dateTo = document.getElementById('dateToInput')?.value || '';
+
+      const hasAnyTimeFilter =
+        yearVal !== 'ALL' || periodVal !== 'ALL' || Boolean(dateFrom) || Boolean(dateTo);
+
+      if (!hasAnyTimeFilter) return true;
+      if (!gig.date || !/^\d{4}-\d{2}-\d{2}$/.test(gig.date)) return false;
+
+      const [yr, mo] = gig.date.split('-');
+      const monthNum = parseInt(mo, 10);
+
+      if (yearVal !== 'ALL' && yr !== yearVal) {
+        return false;
+      }
+
+      if (periodVal === 'UPCOMING') {
+        const todayStr = new Date().toISOString().split('T')[0];
+        if (gig.date < todayStr) return false;
+      } else if (periodVal === 'PAST') {
+        const todayStr = new Date().toISOString().split('T')[0];
+        if (gig.date >= todayStr) return false;
+      } else if (periodVal === 'Q1') {
+        if (monthNum < 1 || monthNum > 3) return false;
+      } else if (periodVal === 'Q2') {
+        if (monthNum < 4 || monthNum > 6) return false;
+      } else if (periodVal === 'Q3') {
+        if (monthNum < 7 || monthNum > 9) return false;
+      } else if (periodVal === 'Q4') {
+        if (monthNum < 10 || monthNum > 12) return false;
+      } else if (/^M\d{2}$/.test(periodVal)) {
+        const targetMonth = parseInt(periodVal.slice(1), 10);
+        if (monthNum !== targetMonth) return false;
+      }
+
+      if (dateFrom && gig.date < dateFrom) return false;
+      if (dateTo && gig.date > dateTo) return false;
+
+      return true;
     }
 
     function onTourFilterChange() {
@@ -2342,6 +2523,7 @@
       return gigs
         .filter((g) => {
           if (statusFilter !== 'ALL' && g.status !== statusFilter) return false;
+          if (!matchesTimeFilters(g)) return false;
 
           const tName = (g.tourName || '').trim();
           if (tourFilter === '__NONE__' && tName !== '') return false;
@@ -2364,6 +2546,7 @@
 
     function renderAll() {
       populateTourFilterSelect();
+      populateYearFilterSelect();
       const filtered = getFilteredGigs();
       document.getElementById('visibleGigsCounter').textContent = `${filtered.length} ${
         filtered.length === 1 ? 'koncert' : filtered.length < 5 ? 'koncerty' : 'koncertów'
@@ -2408,9 +2591,11 @@
 
       if (filteredGigs.length === 0) {
         container.innerHTML = `
-          <div class="text-center py-10 px-4 border border-dashed th-border rounded-2xl th-muted text-xs sm:text-sm">
-            Brak koncertów dla wybranych filtrów.<br/>
-            Kliknij <strong>„+ Dodaj koncert”</strong> lub kliknij dowolny punkt na mapie.
+          <div class="text-center py-10 px-4 border border-dashed th-border rounded-2xl th-muted text-xs sm:text-sm space-y-2">
+            <div>Brak koncertów dla wybranych filtrów lub okresu czasu.</div>
+            <button type="button" onclick="resetTimeFilters()" class="px-3 py-1 rounded-lg th-accent-soft border text-xs font-semibold">
+              Resetuj filtr czasu
+            </button>
           </div>
         `;
         return;
@@ -3400,7 +3585,7 @@
       document.getElementById('tourFilterSelect').value = 'ALL';
       document.getElementById('statusFilterSelect').value = 'ALL';
       document.getElementById('gigSearchInput').value = '';
-      renderAll();
+      resetTimeFilters();
       if (activeMainTab === 'clubs') renderClubsDirectory();
       map.setView([51.2, 18.5], 6);
       closeSettingsModal();
