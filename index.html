@@ -32,6 +32,9 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
+  <!-- Supabase JS SDK v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
   <style>
     /* =========================================================
        ZMIENNE CSS DLA 8 MOTYWÓW KOLORYSTYCZNYCH INTERFEJSU
@@ -178,6 +181,68 @@
 <body class="th-app min-h-screen flex flex-col overflow-x-hidden">
 
   <!-- =========================================================
+       EKRAN BLOKADY HASŁEM DLA ZESPOŁU (AUTH GATE)
+       ========================================================= -->
+  <div id="authGateOverlay" class="fixed inset-0 z-[100] th-app flex items-center justify-center p-4">
+    <div class="th-card border th-border-strong rounded-2xl w-full max-w-md p-6 sm:p-7 shadow-2xl space-y-5">
+      <div class="flex flex-col items-center text-center space-y-2.5">
+        <div class="w-14 h-14 rounded-2xl th-accent-bg flex items-center justify-center shadow-lg">
+          <i data-lucide="shield-check" class="w-7 h-7"></i>
+        </div>
+        <div>
+          <h2 class="text-xl font-extrabold th-text tracking-tight">Strefa Zespołu — Planer Trasy</h2>
+          <p class="text-xs th-muted mt-1">Wpisz hasło zespołu, aby odblokować mapę i zsynchronizować dane z chmurą.</p>
+        </div>
+      </div>
+
+      <form id="authGateForm" onsubmit="handleTeamLogin(event)" class="space-y-4">
+        <div>
+          <label for="teamPasswordInput" class="block text-xs font-semibold th-muted mb-1.5">Hasło zespołu</label>
+          <div class="relative">
+            <input
+              id="teamPasswordInput"
+              type="password"
+              required
+              autocomplete="current-password"
+              placeholder="Wpisz hasło..."
+              class="w-full th-input border rounded-xl pl-3.5 pr-10 py-2.5 text-sm"
+            />
+            <button
+              type="button"
+              onclick="togglePasswordVisibility()"
+              class="absolute right-2.5 top-2.5 th-muted hover:opacity-100 p-0.5"
+              title="Pokaż / ukryj hasło"
+            >
+              <i id="passwordEyeIcon" data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2 text-xs th-muted cursor-pointer select-none">
+          <input id="rememberDeviceCheckbox" type="checkbox" checked class="th-slider rounded cursor-pointer" />
+          <span>Zapamiętaj mnie na tym urządzeniu</span>
+        </label>
+
+        <div id="authErrorMsg" class="hidden p-3 rounded-xl bg-red-500/15 border border-red-500/40 text-red-400 text-xs font-medium">
+          ❌ Nieprawidłowe hasło zespołu. Spróbuj ponownie.
+        </div>
+
+        <button
+          type="submit"
+          class="w-full py-2.5 px-4 rounded-xl text-sm font-bold th-accent-bg shadow-lg transition flex items-center justify-center gap-2"
+        >
+          <i data-lucide="unlock" class="w-4 h-4"></i>
+          Wejdź do planera
+        </button>
+      </form>
+
+      <div class="pt-2 border-t th-border text-center text-[11px] th-muted">
+        Połączenie: <span class="th-text font-medium">Supabase Cloud Sync</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
        GÓRNY PASEK NARZĘDZIOWY
        ========================================================= -->
   <header class="th-header border-b px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 sticky top-0 z-30">
@@ -261,14 +326,35 @@
         </button>
       </div>
 
+      <!-- WSKAŹNIK STATUSU SYNCHRONIZACJI Z SUPABASE -->
+      <button
+        id="syncStatusBadge"
+        onclick="showSyncStatusDetails()"
+        class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border bg-amber-500/15 text-amber-400 border-amber-500/40 transition flex items-center gap-1.5"
+        title="Kliknij, aby zobaczyć szczegóły połączenia z bazą Supabase"
+      >
+        <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="syncStatusText" class="hidden md:inline">Łączenie z bazą...</span>
+      </button>
+
       <!-- IKONA KOŁA ZĘBATEGO (USTAWIENIA APLIKACJI) -->
       <button
         onclick="openSettingsModal()"
         class="p-2 rounded-xl th-input border hover:opacity-90 transition flex items-center justify-center shadow-sm"
-        title="Ustawienia aplikacji (wygląd mapy, kolorystyka, eksport/import)"
+        title="Ustawienia aplikacji (wygląd mapy, kolorystyka, chmura, eksport/import)"
         aria-label="Ustawienia aplikacji"
       >
         <i data-lucide="settings" class="w-4 h-4 th-accent-text"></i>
+      </button>
+
+      <!-- PRZYCISK WYLOGUJ -->
+      <button
+        onclick="logoutTeam()"
+        class="p-2 rounded-xl th-input border hover:border-red-500/50 hover:text-red-400 transition flex items-center justify-center shadow-sm"
+        title="Wyloguj z sesji zespołu"
+        aria-label="Wyloguj"
+      >
+        <i data-lucide="log-out" class="w-4 h-4"></i>
       </button>
     </div>
   </header>
@@ -288,8 +374,8 @@
         <input
           id="radiusSlider"
           type="range"
-          min="20"
-          max="150"
+          min="10"
+          max="200"
           step="5"
           value="50"
           oninput="updateWarningSettings()"
@@ -302,8 +388,8 @@
         <input
           id="daysSlider"
           type="range"
-          min="30"
-          max="180"
+          min="14"
+          max="365"
           step="5"
           value="90"
           oninput="updateWarningSettings()"
@@ -513,7 +599,49 @@
           </div>
         </div>
 
-        <!-- SEKCJA 3: WSPÓŁDZIELENIE Z ZESPOŁEM (EKSPORT / IMPORT JSON) -->
+        <!-- SEKCJA 3: SYNCHRONIZACJA Z CHMURĄ SUPABASE ORAZ SESJA ZESPOŁU -->
+        <div class="space-y-3 pt-4 border-t th-border">
+          <div>
+            <h3 class="text-sm font-bold th-text flex items-center gap-1.5">
+              <i data-lucide="cloud" class="w-4 h-4 th-accent-text"></i>
+              Chmura zespołu (Supabase) i sesja
+            </h3>
+            <p id="settingsSyncInfo" class="text-xs th-muted mt-0.5">
+              Wszystkie zmiany automatycznie zapisują się w bazie zespołu. Możesz też wymusić ręczną synchronizację.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onclick="pullStateFromSupabase(true)"
+              class="px-3.5 py-2 rounded-xl th-accent-soft border text-xs sm:text-sm font-semibold transition flex items-center gap-2"
+            >
+              <i data-lucide="cloud-download" class="w-4 h-4"></i>
+              Pobierz najnowsze z chmury
+            </button>
+
+            <button
+              type="button"
+              onclick="pushStateToSupabase(true)"
+              class="px-3.5 py-2 rounded-xl th-input border text-xs sm:text-sm font-semibold hover:opacity-90 transition flex items-center gap-2"
+            >
+              <i data-lucide="cloud-upload" class="w-4 h-4 th-accent-text"></i>
+              Wyślij stan do chmury
+            </button>
+
+            <button
+              type="button"
+              onclick="logoutTeam()"
+              class="px-3.5 py-2 rounded-xl bg-red-500/15 border border-red-500/40 text-red-400 text-xs sm:text-sm font-semibold hover:bg-red-500/25 transition flex items-center gap-2 ml-auto"
+            >
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+              Wyloguj
+            </button>
+          </div>
+        </div>
+
+        <!-- SEKCJA 4: KOPIA ZAPASOWA (EKSPORT / IMPORT JSON) -->
         <div class="space-y-3 pt-4 border-t th-border">
           <div>
             <h3 class="text-sm font-bold th-text flex items-center gap-1.5">
@@ -1153,6 +1281,20 @@
     const STORAGE_GIGS_KEY = 'tourplanner_gigs_v2';
     const STORAGE_CLUBS_KEY = 'tourplanner_clubs_v2';
     const STORAGE_PREFS_KEY = 'tourplanner_prefs_v1';
+    const STORAGE_AUTH_KEY = 'tourplanner_team_auth_v1';
+
+    // KONFIGURACJA BAZY SUPABASE I HASŁA ZESPOŁU
+    const TEAM_PASSWORD = 'Flower0Power#';
+    const SUPABASE_URL = 'https://lyshrizbchrebpghswpl.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_kagg_acAkyqWuDX0Uno1aw_CGS0U2aT';
+    const SUPABASE_TABLE = 'app_state';
+    const SUPABASE_ROW_ID = 'main_band_state';
+
+    let supabaseClient = null;
+    let syncDebounceTimer = null;
+    let lastSyncState = 'idle'; // 'synced' | 'syncing' | 'error' | 'idle'
+    let lastSyncMessage = 'Oczekiwanie na połączenie z bazą...';
+    let appInitialized = false;
 
     let gigs = [];
     let clubs = [];
@@ -1175,270 +1317,291 @@
     let markerRefs = {};
 
     // =========================================================
-    // 3. PRZYKŁADOWE DANE STARTOWE (9 KLUBÓW + 2 MINI-TRASY + ALERT)
-    // =========================================================
-    function getDefaultClubs() {
-      return [
-        {
-          id: 'club-1',
-          name: 'Garage Pub',
-          city: 'Kraków',
-          country: 'Polska',
-          lat: 50.0642,
-          lon: 19.9398,
-          notes: 'ul. Piłsudskiego 27. Klimatyczna piwnica w centrum, własne nagłośnienie.',
-        },
-        {
-          id: 'club-2',
-          name: 'VooDoo Club',
-          city: 'Warszawa',
-          country: 'Polska',
-          lat: 52.2238,
-          lon: 20.9619,
-          notes: 'Aleja Prymasa Tysiąclecia 48A. Dwie sceny, pełny backline do dogadania.',
-        },
-        {
-          id: 'club-3',
-          name: 'Klub Łącznik',
-          city: 'Wrocław',
-          country: 'Polska',
-          lat: 51.0911,
-          lon: 17.0715,
-          notes: 'ul. Tramwajowa 1-3 (Czasoprzestrzeń). Duża scena, świetny akustyk.',
-        },
-        {
-          id: 'club-4',
-          name: 'Pod Minogą',
-          city: 'Poznań',
-          country: 'Polska',
-          lat: 52.4119,
-          lon: 16.9242,
-          notes: 'ul. Nowowiejskiego 8. Kultowa miejscówka rockowo-metalowa.',
-        },
-        {
-          id: 'club-5',
-          name: 'Drizzly Grizzly',
-          city: 'Gdańsk',
-          country: 'Polska',
-          lat: 54.3612,
-          lon: 18.6475,
-          notes: 'ul. Elektryków (Stocznia). Super klimat i nagłośnienie.',
-        },
-        {
-          id: 'club-6',
-          name: 'Wooltura',
-          city: 'Łódź',
-          country: 'Polska',
-          lat: 51.7654,
-          lon: 19.4561,
-          notes: 'ul. Wólczańska 40/42. Środek Polski, dobry dojazd z każdej strony.',
-        },
-        {
-          id: 'club-7',
-          name: 'Piąty Dom',
-          city: 'Katowice',
-          country: 'Polska',
-          lat: 50.2584,
-          lon: 19.0195,
-          notes: 'ul. Matejki 2. Kameralna scena w centrum Katowic.',
-        },
-        {
-          id: 'club-8',
-          name: 'RudeBoy Club',
-          city: 'Bielsko-Biała',
-          country: 'Polska',
-          lat: 49.8211,
-          lon: 19.0445,
-          notes: 'ul. 1 Maja 20. Duży klub koncertowy na południu.',
-        },
-        {
-          id: 'club-9',
-          name: 'Barrák Music Club',
-          city: 'Ostrawa',
-          country: 'Czechy',
-          lat: 49.8355,
-          lon: 18.2821,
-          notes: 'Havlíčkovo nábřeží 28, Ostrava. Świetny klub tuż za czeską granicą.',
-        },
-      ];
-    }
-
-    function getDefaultGigs() {
-      const offsetDate = (days) => {
-        const d = new Date();
-        d.setDate(d.getDate() + days);
-        return d.toISOString().split('T')[0];
-      };
-
-      return [
-        {
-          id: 'gig-1',
-          venue: 'Garage Pub',
-          city: 'Kraków',
-          country: 'Polska',
-          lat: 50.0642,
-          lon: 19.9398,
-          date: offsetDate(-25),
-          status: 'played',
-          tourName: '',
-          bandsWith: 'Stalowy Świt, Betoniarka',
-          bandsNeeded: '',
-          notes: 'Zagrany świetny koncert (~130 osób). Rozliczenie z bramki 70/30.',
-        },
-        {
-          id: 'gig-2',
-          venue: 'Klub Muzyczny Kuźnia',
-          city: 'Wieliczka (okolice Krakowa)',
-          country: 'Polska',
-          lat: 49.9871,
-          lon: 20.0648,
-          date: offsetDate(14),
-          status: 'negotiating',
-          tourName: 'Południowy Weekend',
-          bandsWith: 'Wataha',
-          bandsNeeded: '1 lokalny opener',
-          notes: 'Organizator proponuje piątek. Trzeba przemyśleć czy nie za blisko Krakowa!',
-        },
-        {
-          id: 'gig-3',
-          venue: 'Piąty Dom',
-          city: 'Katowice',
-          country: 'Polska',
-          lat: 50.2584,
-          lon: 19.0195,
-          date: offsetDate(15),
-          status: 'confirmed',
-          tourName: 'Południowy Weekend',
-          bandsWith: 'Wataha, Czarny Bez',
-          bandsNeeded: '',
-          notes: 'Sobota potwierdzona! Soundcheck 17:30, nocleg w hostelu 5 min pieszo.',
-        },
-        {
-          id: 'gig-4',
-          venue: 'Barrák Music Club',
-          city: 'Ostrawa',
-          country: 'Czechy',
-          lat: 49.8355,
-          lon: 18.2821,
-          date: offsetDate(16),
-          status: 'negotiating',
-          tourName: 'Południowy Weekend',
-          bandsWith: 'Wataha',
-          bandsNeeded: 'Czeski zespół lokalny (żeby ściągnąć ludzi)',
-          notes: 'Niedzielny wypad za granicę (tylko 90 km z Katowic!). Czekamy na potwierdzenie backline.',
-        },
-        {
-          id: 'gig-5',
-          venue: 'Wooltura',
-          city: 'Łódź',
-          country: 'Polska',
-          lat: 51.7654,
-          lon: 19.4561,
-          date: offsetDate(35),
-          status: 'confirmed',
-          tourName: 'Centralny Przelot',
-          bandsWith: 'Mechanik',
-          bandsNeeded: '',
-          notes: 'Wszystko dopięte z klubem.',
-        },
-        {
-          id: 'gig-6',
-          venue: 'VooDoo Club',
-          city: 'Warszawa',
-          country: 'Polska',
-          lat: 52.2238,
-          lon: 20.9619,
-          date: offsetDate(36),
-          status: 'idea',
-          tourName: 'Centralny Przelot',
-          bandsWith: 'Mechanik',
-          bandsNeeded: '2 lokalne składy z Warszawy',
-          notes: 'Wysłać zapytanie o wolny termin w małej sali.',
-        },
-        {
-          id: 'gig-7',
-          venue: 'Pod Minogą',
-          city: 'Poznań',
-          country: 'Polska',
-          lat: 52.4119,
-          lon: 16.9242,
-          date: offsetDate(37),
-          status: 'confirmed',
-          tourName: 'Centralny Przelot',
-          bandsWith: 'Mechanik, Szron',
-          bandsNeeded: '',
-          notes: 'Finał niedzielny w Poznaniu — dogadać godzinę wyjazdu.',
-        },
-      ];
-    }
-
-    // =========================================================
-    // 4. GENERATOR ZNACZNIKÓW SVG (KSZTAŁT + KOLOR = MINI-TRASA, OBRYS = STATUS)
-    // =========================================================
-    function getTourVisual(tourName) {
-      const clean = (tourName || '').trim();
-      if (!clean) return UNGROUPED_TOUR_VISUAL;
-      const allTours = getUniqueTourNames();
-      const idx = allTours.indexOf(clean);
-      if (idx === -1) return TOUR_VISUAL_PALETTE[0];
-      return TOUR_VISUAL_PALETTE[idx % TOUR_VISUAL_PALETTE.length];
-    }
-
-    function buildShapeSVG(shape, fillColor, strokeColor, strokeDasharray, fillOpacity, innerSymbol = '', size = 28) {
-      const sw = 2.6;
-      const dashAttr = strokeDasharray && strokeDasharray !== 'none' ? `stroke-dasharray="${strokeDasharray}"` : '';
-      let shapeElem = '';
-
-      switch (shape) {
-        case 'square':
-          shapeElem = `<rect x="4.5" y="4.5" width="19" height="19" rx="3.5" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" ${dashAttr} />`;
-          break;
-        case 'diamond':
-          shapeElem = `<polygon points="14,2.5 25.5,14 14,25.5 2.5,14" stroke-linejoin="round" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" ${dashAttr} />`;
-          break;
-        case 'triangle':
-          shapeElem = `<polygon points="14,3 25.5,24 2.5,24" stroke-linejoin="round" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" ${dashAttr} />`;
-          break;
-        case 'hexagon':
-          shapeElem = `<polygon points="14,2.5 24.5,8.2 24.5,19.8 14,25.5 3.5,19.8 3.5,8.2" stroke-linejoin="round" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" ${dashAttr} />`;
-          break;
-        case 'pentagon':
-          shapeElem = `<polygon points="14,2.5 25,10.5 20.8,24.5 7.2,24.5 3,10.5" stroke-linejoin="round" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" ${dashAttr} />`;
-          break;
-        case 'circle':
-        default:
-          shapeElem = `<circle cx="14" cy="14" r="10.5" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" ${dashAttr} />`;
-          break;
-      }
-
-      const textY = shape === 'triangle' ? '19.5' : '18';
-      const symbolElem = innerSymbol
-        ? `<text x="14" y="${textY}" text-anchor="middle" fill="#ffffff" font-family="Inter, sans-serif" font-size="11" font-weight="800" style="text-shadow: 0 1px 2px rgba(0,0,0,0.85);">${innerSymbol}</text>`
-        : '';
-
-      return `
-        <svg width="${size}" height="${size}" viewBox="0 0 28 28" style="filter: drop-shadow(0 2px 5px rgba(0,0,0,0.75)); overflow: visible;">
-          ${shapeElem}
-          ${symbolElem}
-        </svg>
-      `;
-    }
-
-    // =========================================================
-    // 5. INICJALIZACJA, ZAPIS PREFERENCJI I DANYCH
+    // 5. INICJALIZACJA, AUTORYZACJA ZESPOŁU I SYNCHRONIZACJA SUPABASE
     // =========================================================
     window.onload = function () {
       loadPreferencesFromStorage();
       applyUiTheme(activeUiThemeId, false);
-      loadDataFromStorage();
-      initMap();
-      applyMapStyle(activeMapStyleId, false);
-      updateActiveStyleSummary();
-      updateClubsBadge();
-      populateTourFilterSelect();
-      renderAll();
       lucide.createIcons();
+
+      if (isTeamAuthenticated()) {
+        unlockAndStartApp();
+      } else {
+        document.getElementById('authGateOverlay').classList.remove('hidden');
+        setTimeout(() => {
+          const inp = document.getElementById('teamPasswordInput');
+          if (inp) inp.focus();
+        }, 80);
+      }
     };
+
+    function isTeamAuthenticated() {
+      try {
+        return (
+          localStorage.getItem(STORAGE_AUTH_KEY) === 'granted' ||
+          sessionStorage.getItem(STORAGE_AUTH_KEY) === 'granted'
+        );
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function togglePasswordVisibility() {
+      const inp = document.getElementById('teamPasswordInput');
+      const icon = document.getElementById('passwordEyeIcon');
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        icon.setAttribute('data-lucide', 'eye-off');
+      } else {
+        inp.type = 'password';
+        icon.setAttribute('data-lucide', 'eye');
+      }
+      lucide.createIcons();
+    }
+
+    function handleTeamLogin(event) {
+      event.preventDefault();
+      const entered = document.getElementById('teamPasswordInput').value;
+      const remember = document.getElementById('rememberDeviceCheckbox').checked;
+      const errBox = document.getElementById('authErrorMsg');
+
+      if (entered === TEAM_PASSWORD) {
+        errBox.classList.add('hidden');
+        try {
+          if (remember) {
+            localStorage.setItem(STORAGE_AUTH_KEY, 'granted');
+          } else {
+            sessionStorage.setItem(STORAGE_AUTH_KEY, 'granted');
+          }
+        } catch (e) {
+          // Ignoruj ograniczenia storage
+        }
+        unlockAndStartApp();
+      } else {
+        errBox.classList.remove('hidden');
+        document.getElementById('teamPasswordInput').focus();
+        document.getElementById('teamPasswordInput').select();
+      }
+    }
+
+    function logoutTeam() {
+      try {
+        localStorage.removeItem(STORAGE_AUTH_KEY);
+        sessionStorage.removeItem(STORAGE_AUTH_KEY);
+      } catch (e) {
+        // Ignoruj
+      }
+      closeSettingsModal();
+      document.getElementById('teamPasswordInput').value = '';
+      document.getElementById('authErrorMsg').classList.add('hidden');
+      document.getElementById('authGateOverlay').classList.remove('hidden');
+      lucide.createIcons();
+      showToast('Wylogowano z sesji zespołu.', '🔒');
+    }
+
+    async function unlockAndStartApp() {
+      document.getElementById('authGateOverlay').classList.add('hidden');
+
+      if (!appInitialized) {
+        appInitialized = true;
+        loadDataFromStorage();
+        initMap();
+        applyMapStyle(activeMapStyleId, false);
+        updateActiveStyleSummary();
+        updateClubsBadge();
+        populateTourFilterSelect();
+        renderAll();
+        lucide.createIcons();
+      } else {
+        setTimeout(() => {
+          if (map) map.invalidateSize();
+        }, 60);
+      }
+
+      initSupabaseClient();
+      await pullStateFromSupabase(false);
+    }
+
+    function initSupabaseClient() {
+      if (supabaseClient) return;
+      try {
+        if (window.supabase && typeof window.supabase.createClient === 'function') {
+          supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        } else {
+          setSyncStatus('error', 'Nie udało się załadować biblioteki Supabase SDK.');
+        }
+      } catch (err) {
+        setSyncStatus('error', 'Błąd inicjalizacji klienta Supabase: ' + err.message);
+      }
+    }
+
+    function setSyncStatus(state, message) {
+      lastSyncState = state;
+      lastSyncMessage = message;
+
+      const badge = document.getElementById('syncStatusBadge');
+      const dot = document.getElementById('syncStatusDot');
+      const text = document.getElementById('syncStatusText');
+      const settingsInfo = document.getElementById('settingsSyncInfo');
+
+      if (!badge || !dot || !text) return;
+
+      if (state === 'synced') {
+        badge.className =
+          'px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border bg-emerald-500/15 text-emerald-400 border-emerald-500/40 transition flex items-center gap-1.5';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        text.textContent = 'Zsynchronizowano z bazą';
+      } else if (state === 'syncing') {
+        badge.className =
+          'px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border bg-amber-500/15 text-amber-400 border-amber-500/40 transition flex items-center gap-1.5';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        text.textContent = 'Zapisywanie...';
+      } else if (state === 'error') {
+        badge.className =
+          'px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border bg-red-500/15 text-red-400 border-red-500/40 transition flex items-center gap-1.5';
+        dot.className = 'w-2 h-2 rounded-full bg-red-400';
+        text.textContent = 'Błąd synchronizacji / tryb lokalny';
+      }
+
+      badge.title = `${message} (Kliknij, aby zobaczyć szczegóły)`;
+      if (settingsInfo) {
+        settingsInfo.textContent = message;
+      }
+    }
+
+    function showSyncStatusDetails() {
+      const icon = lastSyncState === 'synced' ? '☁️' : lastSyncState === 'syncing' ? '⏳' : '⚠️';
+      showToast(lastSyncMessage, icon);
+    }
+
+    function scheduleSupabasePush() {
+      if (!supabaseClient) return;
+      setSyncStatus('syncing', 'Trwa wysyłanie zmian do chmury Supabase...');
+      clearTimeout(syncDebounceTimer);
+      syncDebounceTimer = setTimeout(() => {
+        pushStateToSupabase(false);
+      }, 600);
+    }
+
+    async function pullStateFromSupabase(notifyUser = false) {
+      if (!supabaseClient) {
+        setSyncStatus('error', 'Brak klienta Supabase — aplikacja działa w trybie lokalnym.');
+        return;
+      }
+
+      setSyncStatus('syncing', 'Pobieranie najnowszych danych z bazy Supabase...');
+
+      try {
+        const { data, error } = await supabaseClient
+          .from(SUPABASE_TABLE)
+          .select('id, payload, updated_at')
+          .eq('id', SUPABASE_ROW_ID)
+          .maybeSingle();
+
+        if (error) {
+          throw error;
+        }
+
+        const payload = data && data.payload ? data.payload : null;
+        const isEmptyPayload =
+          !payload ||
+          (typeof payload === 'object' && Object.keys(payload).length === 0) ||
+          (!Array.isArray(payload.gigs) && !Array.isArray(payload.clubs));
+
+        if (!data || isEmptyPayload) {
+          // Baza jest jeszcze pusta — wgrywamy aktualny stan startowy do chmury
+          await pushStateToSupabase(false);
+          if (notifyUser) {
+            showToast('Baza w chmurze była pusta — wysłano bieżący stan zespołu!', '☁️');
+          }
+          return;
+        }
+
+        if (Array.isArray(payload.gigs)) {
+          gigs = payload.gigs;
+          localStorage.setItem(STORAGE_GIGS_KEY, JSON.stringify(gigs));
+        }
+        if (Array.isArray(payload.clubs)) {
+          clubs = payload.clubs;
+          localStorage.setItem(STORAGE_CLUBS_KEY, JSON.stringify(clubs));
+          updateClubsBadge();
+        }
+        if (payload.prefs && typeof payload.prefs === 'object') {
+          if (payload.prefs.warningRadiusKm) {
+            warningRadiusKm = Number(payload.prefs.warningRadiusKm);
+            document.getElementById('radiusSlider').value = warningRadiusKm;
+            document.getElementById('radiusValue').textContent = `${warningRadiusKm} km`;
+          }
+          if (payload.prefs.warningDaysWindow) {
+            warningDaysWindow = Number(payload.prefs.warningDaysWindow);
+            document.getElementById('daysSlider').value = warningDaysWindow;
+            document.getElementById('daysValue').textContent = `${warningDaysWindow} dni`;
+          }
+        }
+
+        renderAll();
+        if (activeMainTab === 'clubs') {
+          renderClubsDirectory();
+        }
+
+        const timeLabel = new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        setSyncStatus('synced', `Zsynchronizowano z bazą Supabase (${timeLabel}).`);
+        if (notifyUser) {
+          showToast(`Pobrano najnowsze dane (${gigs.length} koncertów, ${clubs.length} klubów).`, '☁️');
+        }
+      } catch (err) {
+        const errText = err && err.message ? err.message : String(err);
+        setSyncStatus('error', `Błąd odczytu z Supabase (${errText}). Działasz na lokalnej kopii.`);
+        if (notifyUser) {
+          showToast(`Błąd pobierania z chmury: ${errText}`, '❌');
+        }
+      }
+    }
+
+    async function pushStateToSupabase(notifyUser = false) {
+      if (!supabaseClient) {
+        setSyncStatus('error', 'Brak połączenia z Supabase — zapisano tylko lokalnie.');
+        return;
+      }
+
+      setSyncStatus('syncing', 'Zapisywanie stanu w bazie Supabase...');
+
+      const payload = {
+        gigs,
+        clubs,
+        prefs: {
+          warningRadiusKm,
+          warningDaysWindow,
+        },
+      };
+
+      try {
+        const { error } = await supabaseClient.from(SUPABASE_TABLE).upsert(
+          {
+            id: SUPABASE_ROW_ID,
+            payload,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        );
+
+        if (error) {
+          throw error;
+        }
+
+        const timeLabel = new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        setSyncStatus('synced', `Zsynchronizowano z bazą Supabase (${timeLabel}).`);
+        if (notifyUser) {
+          showToast('Stan aplikacji został wysłany do chmury Supabase!', '☁️');
+        }
+      } catch (err) {
+        const errText = err && err.message ? err.message : String(err);
+        setSyncStatus('error', `Błąd zapisu do Supabase (${errText}). Zmiany zapisane lokalnie.`);
+        if (notifyUser) {
+          showToast(`Błąd zapisu do chmury: ${errText}`, '❌');
+        }
+      }
+    }
 
     function loadPreferencesFromStorage() {
       try {
@@ -1493,6 +1656,7 @@
       } catch (e) {
         showToast('Błąd zapisu koncertów w pamięci przeglądarki.', '⚠️');
       }
+      scheduleSupabasePush();
     }
 
     function saveClubsToStorage() {
@@ -1502,6 +1666,7 @@
       } catch (e) {
         showToast('Błąd zapisu klubów w pamięci przeglądarki.', '⚠️');
       }
+      scheduleSupabasePush();
     }
 
     function updateClubsBadge() {
@@ -1787,6 +1952,7 @@
       document.getElementById('radiusValue').textContent = `${warningRadiusKm} km`;
       document.getElementById('daysValue').textContent = `${warningDaysWindow} dni`;
       renderAll();
+      scheduleSupabasePush();
     }
 
     // =========================================================
