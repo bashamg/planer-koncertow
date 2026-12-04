@@ -237,7 +237,7 @@
       </form>
 
       <div class="pt-2 border-t th-border text-center text-[11px] th-muted">
-        Połączenie: <span class="th-text font-medium">Supabase Cloud Sync</span>
+        Połączenie: <span class="th-text font-medium">Supabase Cloud Sync • SHA-256</span>
       </div>
     </div>
   </div>
@@ -420,7 +420,6 @@
 
       <!-- Przyciski sterowania na mapie -->
       <div class="absolute top-3 right-3 z-20 flex flex-col items-end gap-2">
-        <!-- Przycisk Zwiń / Pokaż listę koncertów -->
         <button
           id="toggleListPanelBtn"
           onclick="toggleListPanel()"
@@ -430,7 +429,6 @@
           <span id="toggleListLabel">Zwiń listę</span>
         </button>
 
-        <!-- Przycisk wycentrowania mapy -->
         <button
           onclick="fitMapToVisibleGigs()"
           class="px-3 py-1.5 rounded-xl th-card border th-border-strong text-xs font-medium th-text shadow-xl flex items-center gap-1.5 hover:opacity-95 transition"
@@ -449,15 +447,11 @@
         <div id="mapRouteSummaryText" class="font-medium"></div>
       </div>
 
-      <!-- DYNAMICZNA LEGENDA NA DOLE MAPY:
-           WIERSZ 1: KOLOR + KSZTAŁT = MINI-TRASA
-           WIERSZ 2: OBRYS / STYL = STATUS KONCERTU -->
+      <!-- DYNAMICZNA LEGENDA NA DOLE MAPY -->
       <div
         id="mapDynamicLegend"
         class="hidden sm:flex flex-col gap-1.5 absolute bottom-3 left-3 right-3 lg:right-auto max-w-[95%] z-20 th-card/95 backdrop-blur-md border th-border-strong rounded-xl px-3 py-2 text-[11px] th-text shadow-xl"
-      >
-        <!-- Generowane dynamicznie przez renderDynamicMapLegend() -->
-      </div>
+      ></div>
     </section>
 
     <!-- ZWIJANY PANEL LISTY KONCERTÓW -->
@@ -465,7 +459,6 @@
       id="gigsListPanel"
       class="w-full lg:w-[34%] xl:w-[32%] th-panel border-t lg:border-t-0 lg:border-l flex flex-col lg:h-[calc(100vh-102px)]"
     >
-      <!-- Nagłówek panelu listy -->
       <div class="p-3 border-b th-border space-y-2.5 shrink-0">
         <div class="relative">
           <input
@@ -478,7 +471,6 @@
           <i data-lucide="search" class="w-4 h-4 th-muted absolute left-3 top-2.5"></i>
         </div>
 
-        <!-- Przełącznik: Grupowanie wg mini-tras vs Chronologicznie -->
         <div class="flex items-center justify-between gap-2 text-xs">
           <div class="flex th-card-inner p-0.5 rounded-lg border th-border">
             <button
@@ -501,10 +493,7 @@
         </div>
       </div>
 
-      <!-- Kontener kart koncertów -->
-      <div id="gigsListContainer" class="flex-1 overflow-y-auto p-3 space-y-3">
-        <!-- Wypełniane dynamicznie -->
-      </div>
+      <div id="gigsListContainer" class="flex-1 overflow-y-auto p-3 space-y-3"></div>
     </aside>
   </main>
 
@@ -532,7 +521,6 @@
       </button>
     </div>
 
-    <!-- Wyszukiwarka w bazie klubów -->
     <div class="relative max-w-md">
       <input
         id="clubSearchInput"
@@ -544,17 +532,11 @@
       <i data-lucide="search" class="w-4 h-4 th-muted absolute left-3 top-3"></i>
     </div>
 
-    <!-- Siatka kart klubów -->
-    <div id="clubsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      <!-- Wypełniane dynamicznie -->
-    </div>
+    <div id="clubsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
   </section>
 
   <!-- =========================================================
        MODAL: USTAWIENIA APLIKACJI (KOŁO ZĘBATE)
-       - WYGLĄD MAPY (5 STYLÓW BEZ KLUCZA API)
-       - KOLORYSTYKA INTERFEJSU (8 MOTYWÓW)
-       - EKSPORT / IMPORT JSON + RESET DANYCH
        ========================================================= -->
   <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div class="th-card border th-border-strong rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden my-auto">
@@ -569,7 +551,7 @@
       </div>
 
       <div class="p-4 sm:p-5 space-y-6 max-h-[82vh] overflow-y-auto">
-        <!-- SEKCJA 1: WYGLĄD MAPY (5 STYLÓW BEZ KLUCZA API) -->
+        <!-- SEKCJA 1: WYGLĄD MAPY -->
         <div class="space-y-2.5">
           <div>
             <h3 class="text-sm font-bold th-text flex items-center gap-1.5">
@@ -578,13 +560,10 @@
             </h3>
             <p class="text-xs th-muted mt-0.5">Wybierz wariant kolorystyczny podkładu mapy najlepiej eksponujący pinezki mini-tras.</p>
           </div>
-
-          <div id="mapStylesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            <!-- Generowane dynamicznie z MAP_STYLES -->
-          </div>
+          <div id="mapStylesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
         </div>
 
-        <!-- SEKCJA 2: KOLORYSTYKA INTERFEJSU (8 MOTYWÓW) -->
+        <!-- SEKCJA 2: KOLORYSTYKA INTERFEJSU -->
         <div class="space-y-2.5 pt-4 border-t th-border">
           <div>
             <h3 class="text-sm font-bold th-text flex items-center gap-1.5">
@@ -593,10 +572,7 @@
             </h3>
             <p class="text-xs th-muted mt-0.5">Dopasuj wygląd paneli, przycisków i akcentów do swojego gustu.</p>
           </div>
-
-          <div id="uiThemesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <!-- Generowane dynamicznie z UI_THEMES -->
-          </div>
+          <div id="uiThemesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
         </div>
 
         <!-- SEKCJA 3: SYNCHRONIZACJA Z CHMURĄ SUPABASE ORAZ SESJA ZESPOŁU -->
@@ -706,10 +682,8 @@
       <form id="gigForm" onsubmit="saveGig(event)" class="p-4 sm:p-5 space-y-4 max-h-[84vh] overflow-y-auto">
         <input type="hidden" id="gigId" />
 
-        <!-- Ostrzeżenie na żywo o niedawnym koncercie w pobliżu -->
         <div id="gigModalProximityAlert" class="hidden p-3.5 rounded-xl bg-orange-500/15 border border-orange-500/50 text-orange-400 text-xs leading-relaxed"></div>
 
-        <!-- KROK 1: WYBÓR KLUBU Z BAZY LUB WYSZUKANIE NA MAPIE -->
         <div class="th-card-inner p-3.5 rounded-xl border th-border space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label class="text-xs font-bold th-accent-text flex items-center gap-1.5">
@@ -746,7 +720,6 @@
             </button>
           </div>
 
-          <!-- Współrzędne Lat/Lon -->
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div>
               <label class="block text-[11px] th-muted mb-1">Wklej z Google Maps</label>
@@ -786,7 +759,6 @@
           <p id="gigGeoStatusMsg" class="text-[11px] th-muted"></p>
         </div>
 
-        <!-- KROK 2: KLUB, MIASTO, KRAJ -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label class="block text-xs font-medium th-muted mb-1">Klub / Miejsce</label>
@@ -807,7 +779,6 @@
           <span>Zapisz ten klub w Bazie Klubów na przyszłość (jeśli jeszcze go tam nie ma)</span>
         </label>
 
-        <!-- KROK 3: DATA, STATUS, MINI-TRASA -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label class="block text-xs font-medium th-muted mb-1">Data koncertu</label>
@@ -835,7 +806,6 @@
           </div>
         </div>
 
-        <!-- KROK 4: INNE ZESPOŁY -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-medium th-muted mb-1">🎸 Z kim gramy (potwierdzone)</label>
@@ -847,7 +817,6 @@
           </div>
         </div>
 
-        <!-- KROK 5: NOTATKA -->
         <div>
           <label class="block text-xs font-medium th-muted mb-1">📝 Notatka / Sprawy do dogadania</label>
           <textarea
@@ -1226,14 +1195,14 @@
     // 2. AUTOMATYCZNE KOLORY I KSZTAŁTY DLA MINI-TRAS + OBRYSY STATUSÓW
     // =========================================================
     const TOUR_VISUAL_PALETTE = [
-      { color: '#06b6d4', shape: 'circle', shapeLabel: 'Kółko' },       // Cyjan
-      { color: '#a855f7', shape: 'diamond', shapeLabel: 'Romb' },       // Fiolet
-      { color: '#ec4899', shape: 'square', shapeLabel: 'Kwadrat' },     // Różowy
-      { color: '#84cc16', shape: 'triangle', shapeLabel: 'Trójkąt' },   // Limonka
-      { color: '#f97316', shape: 'hexagon', shapeLabel: 'Sześciokąt' }, // Pomarańcz
-      { color: '#3b82f6', shape: 'pentagon', shapeLabel: 'Pięciokąt' }, // Błękit
-      { color: '#eab308', shape: 'diamond', shapeLabel: 'Romb' },       // Złoty
-      { color: '#14b8a6', shape: 'square', shapeLabel: 'Kwadrat' },     // Morski
+      { color: '#06b6d4', shape: 'circle', shapeLabel: 'Kółko' },
+      { color: '#a855f7', shape: 'diamond', shapeLabel: 'Romb' },
+      { color: '#ec4899', shape: 'square', shapeLabel: 'Kwadrat' },
+      { color: '#84cc16', shape: 'triangle', shapeLabel: 'Trójkąt' },
+      { color: '#f97316', shape: 'hexagon', shapeLabel: 'Sześciokąt' },
+      { color: '#3b82f6', shape: 'pentagon', shapeLabel: 'Pięciokąt' },
+      { color: '#eab308', shape: 'diamond', shapeLabel: 'Romb' },
+      { color: '#14b8a6', shape: 'square', shapeLabel: 'Kwadrat' },
     ];
 
     const UNGROUPED_TOUR_VISUAL = {
@@ -1242,7 +1211,6 @@
       shapeLabel: 'Kółko',
     };
 
-    // Status koncertu = OBRYS (stroke) i styl wypełnienia
     const STATUS_CONFIG = {
       confirmed: {
         label: 'Potwierdzony',
@@ -1278,13 +1246,232 @@
       },
     };
 
+    /**
+     * Deterministycznie przypisuje kolor i kształt na podstawie nazwy mini-trasy.
+     */
+    function getTourVisual(tourName) {
+      const cleaned = (tourName || '').trim();
+      if (!cleaned) return UNGROUPED_TOUR_VISUAL;
+      let hash = 0;
+      for (let i = 0; i < cleaned.length; i++) {
+        hash = (hash * 31 + cleaned.charCodeAt(i)) >>> 0;
+      }
+      return TOUR_VISUAL_PALETTE[hash % TOUR_VISUAL_PALETTE.length];
+    }
+
+    /**
+     * Generuje znacznik SVG o zadanym kształcie, kolorze wypełnienia, obrysie i opcjonalnym symbolu.
+     */
+    function buildShapeSVG(shape, fillColor, strokeColor, dashArray, fillOpacity, symbolText, size = 28) {
+      const dashAttr = dashArray && dashArray !== 'none' ? `stroke-dasharray="${dashArray}"` : '';
+      const sw = size <= 18 ? 2.2 : 2.6;
+      const symbolEl = symbolText
+        ? `<text x="16" y="20.5" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="800" font-family="Inter, sans-serif">${escapeHtml(symbolText)}</text>`
+        : '';
+
+      let shapeEl = '';
+      switch (shape) {
+        case 'square':
+          shapeEl = `<rect x="5" y="5" width="22" height="22" rx="4" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" ${dashAttr} />`;
+          break;
+        case 'diamond':
+          shapeEl = `<polygon points="16,3 29,16 16,29 3,16" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" stroke-linejoin="round" ${dashAttr} />`;
+          break;
+        case 'triangle':
+          shapeEl = `<polygon points="16,4 29,26 3,26" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" stroke-linejoin="round" ${dashAttr} />`;
+          break;
+        case 'hexagon':
+          shapeEl = `<polygon points="16,3 27.5,9.5 27.5,22.5 16,29 4.5,22.5 4.5,9.5" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" stroke-linejoin="round" ${dashAttr} />`;
+          break;
+        case 'pentagon':
+          shapeEl = `<polygon points="16,3.5 28,12.2 23.5,26.5 8.5,26.5 4,12.2" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" stroke-linejoin="round" ${dashAttr} />`;
+          break;
+        case 'circle':
+        default:
+          shapeEl = `<circle cx="16" cy="16" r="11.5" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" ${dashAttr} />`;
+          break;
+      }
+
+      return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" class="shrink-0 drop-shadow" aria-hidden="true">${shapeEl}${symbolEl}</svg>`;
+    }
+
+    // =========================================================
+    // 3. DANE STARTOWE (KONCERTY I KLUBY W POLSCE)
+    // =========================================================
+    function getDefaultGigs() {
+      const today = new Date();
+      const addDays = (offset) => {
+        const d = new Date(today.getTime() + offset * 24 * 60 * 60 * 1000);
+        return d.toISOString().split('T')[0];
+      };
+
+      return [
+        {
+          id: 'gig-south-1',
+          venue: 'Klub Zaścianek',
+          city: 'Kraków',
+          country: 'Polska',
+          lat: 50.0619,
+          lon: 19.9146,
+          date: addDays(24),
+          status: 'confirmed',
+          tourName: 'Południowy Weekend',
+          bandsWith: 'Rdza i Popiół',
+          bandsNeeded: 'lokalny support',
+          notes: 'Potwierdzony start o 19:30, nocleg zapewniony przez organizatora.',
+        },
+        {
+          id: 'gig-south-2',
+          venue: 'Klub Muzyczny Liverpool',
+          city: 'Wrocław',
+          country: 'Polska',
+          lat: 51.1066,
+          lon: 17.0322,
+          date: addDays(25),
+          status: 'negotiating',
+          tourName: 'Południowy Weekend',
+          bandsWith: 'Rdza i Popiół',
+          bandsNeeded: 'drugi zespół na otwarcie',
+          notes: 'Czekamy na potwierdzenie godzin próby i podziału z bramki.',
+        },
+        {
+          id: 'gig-south-3',
+          venue: 'Klub Pod Minogą',
+          city: 'Poznań',
+          country: 'Polska',
+          lat: 52.4084,
+          lon: 16.9255,
+          date: addDays(26),
+          status: 'idea',
+          tourName: 'Południowy Weekend',
+          bandsWith: '',
+          bandsNeeded: 'kontakt do bookera + support',
+          notes: 'Pomysł na zamknięcie weekendu po drodze w stronę centrum.',
+        },
+        {
+          id: 'gig-central-1',
+          venue: 'Klub Wytwórnia',
+          city: 'Łódź',
+          country: 'Polska',
+          lat: 51.7664,
+          lon: 19.4317,
+          date: addDays(48),
+          status: 'confirmed',
+          tourName: 'Centralny Przelot',
+          bandsWith: 'Nocny Lot',
+          bandsNeeded: '',
+          notes: 'Pełny backline na miejscu, lista gości do wysłania 3 dni przed.',
+        },
+        {
+          id: 'gig-central-2',
+          venue: 'Hydrozagadka',
+          city: 'Warszawa',
+          country: 'Polska',
+          lat: 52.2535,
+          lon: 21.0338,
+          date: addDays(49),
+          status: 'negotiating',
+          tourName: 'Centralny Przelot',
+          bandsWith: 'Nocny Lot',
+          bandsNeeded: 'lokalny zespół',
+          notes: 'Wstępny termin zaklepany, dopinamy warunki techniczne.',
+        },
+        {
+          id: 'gig-single-1',
+          venue: 'Klub Bunkier',
+          city: 'Gdańsk',
+          country: 'Polska',
+          lat: 54.352,
+          lon: 18.6466,
+          date: addDays(12),
+          status: 'confirmed',
+          tourName: '',
+          bandsWith: 'Fala Błękitu',
+          bandsNeeded: '',
+          notes: 'Pojedynczy strzał nad morzem przed głównymi trasami.',
+        },
+        {
+          id: 'gig-played-near',
+          venue: 'Klub Piwnica',
+          city: 'Katowice',
+          country: 'Polska',
+          lat: 50.2584,
+          lon: 19.0275,
+          date: addDays(-18),
+          status: 'played',
+          tourName: '',
+          bandsWith: 'Stalowy Świt',
+          bandsNeeded: '',
+          notes: 'Zagrane niedawno — warto uwzględnić przy planowaniu południa.',
+        },
+      ];
+    }
+
+    function getDefaultVenues() {
+      return [
+        {
+          id: 'club-krakow-zascianek',
+          name: 'Klub Zaścianek',
+          city: 'Kraków',
+          country: 'Polska',
+          lat: 50.0619,
+          lon: 19.9146,
+          notes: 'Dobra scena, ok. 350 osób, sprawny realizator.',
+        },
+        {
+          id: 'club-wroclaw-liverpool',
+          name: 'Klub Muzyczny Liverpool',
+          city: 'Wrocław',
+          country: 'Polska',
+          lat: 51.1066,
+          lon: 17.0322,
+          notes: 'Centrum miasta, świetny klimat na klubowe granie.',
+        },
+        {
+          id: 'club-poznan-minoga',
+          name: 'Klub Pod Minogą',
+          city: 'Poznań',
+          country: 'Polska',
+          lat: 52.4084,
+          lon: 16.9255,
+          notes: 'Sprawdzony klub na trasy objazdowe.',
+        },
+        {
+          id: 'club-lodz-wytwornia',
+          name: 'Klub Wytwórnia',
+          city: 'Łódź',
+          country: 'Polska',
+          lat: 51.7664,
+          lon: 19.4317,
+          notes: 'Duże zaplecze techniczne i wygodny dojazd.',
+        },
+        {
+          id: 'club-warszawa-hydrozagadka',
+          name: 'Hydrozagadka',
+          city: 'Warszawa',
+          country: 'Polska',
+          lat: 52.2535,
+          lon: 21.0338,
+          notes: 'Praga-Północ, stała publiczność koncertowa.',
+        },
+      ];
+    }
+
+    // Alias zachowujący pełną zgodność z nazwą getDefaultClubs()
+    function getDefaultClubs() {
+      return getDefaultVenues();
+    }
+
+    // =========================================================
+    // 4. STAN, HASH SHA-256 I KONFIGURACJA SUPABASE
+    // =========================================================
     const STORAGE_GIGS_KEY = 'tourplanner_gigs_v2';
     const STORAGE_CLUBS_KEY = 'tourplanner_clubs_v2';
     const STORAGE_PREFS_KEY = 'tourplanner_prefs_v1';
     const STORAGE_AUTH_KEY = 'tourplanner_team_auth_v1';
 
-    // KONFIGURACJA BAZY SUPABASE I HASŁA ZESPOŁU
-    const TEAM_PASSWORD = 'Flower0Power#';
+    // SHA-256 hasło dla zespołu ("Flower0Power#")
+    const TEAM_PASSWORD_SHA256 = '498026073142640c102e9f1b9249f084152a16b235f7d042009096c00390c42a';
     const SUPABASE_URL = 'https://lyshrizbchrebpghswpl.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_kagg_acAkyqWuDX0Uno1aw_CGS0U2aT';
     const SUPABASE_TABLE = 'app_state';
@@ -1292,7 +1479,7 @@
 
     let supabaseClient = null;
     let syncDebounceTimer = null;
-    let lastSyncState = 'idle'; // 'synced' | 'syncing' | 'error' | 'idle'
+    let lastSyncState = 'idle';
     let lastSyncMessage = 'Oczekiwanie na połączenie z bazą...';
     let appInitialized = false;
 
@@ -1309,12 +1496,91 @@
     let warningDaysWindow = 90;
     let collapsedTourGroups = new Set();
 
-    // Leaflet
     let map;
     let currentTileLayer = null;
     let markersLayer;
     let routeLayer;
     let markerRefs = {};
+
+    /**
+     * Liczy hasz SHA-256 podanego ciągu znaków w przeglądarce (Web Crypto API z bezpiecznym fallbackiem).
+     */
+    async function computeSha256Hex(plainText) {
+      if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
+        const encoded = new TextEncoder().encode(plainText);
+        const hashBuffer = await window.crypto.subtle.digest('SHA-256', encoded);
+        return Array.from(new Uint8Array(hashBuffer))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+      }
+      // Rezerwowy czysty implementacyjny SHA-256 gdy Web Crypto jest niedostępne
+      return fallbackSha256(plainText);
+    }
+
+    function fallbackSha256(ascii) {
+      function rightRotate(value, amount) {
+        return (value >>> amount) | (value << (32 - amount));
+      }
+      const mathPow = Math.pow;
+      const maxWord = mathPow(2, 32);
+      let result = '';
+      const words = [];
+      const asciiBitLength = ascii.length * 8;
+      let hash = (fallbackSha256.h = fallbackSha256.h || []);
+      const k = (fallbackSha256.k = fallbackSha256.k || []);
+      let primeCounter = k.length;
+      const isComposite = {};
+      for (let candidate = 2; primeCounter < 64; candidate++) {
+        if (!isComposite[candidate]) {
+          for (let i = 0; i < 313; i += candidate) {
+            isComposite[i] = candidate;
+          }
+          hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+          k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+        }
+      }
+      ascii += '\x80';
+      while ((ascii.length % 64) - 56) ascii += '\x00';
+      for (let i = 0; i < ascii.length; i++) {
+        const j = ascii.charCodeAt(i);
+        if (j >> 8) return '';
+        words[i >> 2] |= j << (((3 - i) % 4) * 8);
+      }
+      words[words.length] = (asciiBitLength / maxWord) | 0;
+      words[words.length] = asciiBitLength;
+
+      for (let j = 0; j < words.length; ) {
+        const w = words.slice(j, (j += 16));
+        const oldHash = hash.slice(0);
+        for (let i = 0; i < 64; i++) {
+          if (i >= 16) {
+            const s0 = rightRotate(w[i - 15], 7) ^ rightRotate(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+            const s1 = rightRotate(w[i - 2], 17) ^ rightRotate(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+            w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+          }
+          const ch = (hash[4] & hash[5]) ^ (~hash[4] & hash[6]);
+          const maj = (hash[0] & hash[1]) ^ (hash[0] & hash[2]) ^ (hash[1] & hash[2]);
+          const sigma0 = rightRotate(hash[0], 2) ^ rightRotate(hash[0], 13) ^ rightRotate(hash[0], 22);
+          const sigma1 = rightRotate(hash[4], 6) ^ rightRotate(hash[4], 11) ^ rightRotate(hash[4], 25);
+          const t1 = (hash[7] + sigma1 + ch + k[i] + w[i]) | 0;
+          const t2 = (sigma0 + maj) | 0;
+          hash = [(t1 + t2) | 0].concat(hash);
+          hash[4] = (hash[4] + t1) | 0;
+          hash.pop();
+        }
+        for (let i = 0; i < 8; i++) {
+          hash[i] = (hash[i] + oldHash[i]) | 0;
+        }
+      }
+      for (let i = 0; i < 8; i++) {
+        for (let j = 3; j + 1; j--) {
+          const b = (hash[i] >> (j * 8)) & 255;
+          result += (b < 16 ? 0 : '') + b.toString(16);
+        }
+      }
+      fallbackSha256.h = undefined;
+      return result;
+    }
 
     // =========================================================
     // 5. INICJALIZACJA, AUTORYZACJA ZESPOŁU I SYNCHRONIZACJA SUPABASE
@@ -1359,13 +1625,14 @@
       lucide.createIcons();
     }
 
-    function handleTeamLogin(event) {
+    async function handleTeamLogin(event) {
       event.preventDefault();
       const entered = document.getElementById('teamPasswordInput').value;
       const remember = document.getElementById('rememberDeviceCheckbox').checked;
       const errBox = document.getElementById('authErrorMsg');
 
-      if (entered === TEAM_PASSWORD) {
+      const enteredHash = await computeSha256Hex(entered);
+      if (enteredHash === TEAM_PASSWORD_SHA256) {
         errBox.classList.add('hidden');
         try {
           if (remember) {
@@ -1376,7 +1643,7 @@
         } catch (e) {
           // Ignoruj ograniczenia storage
         }
-        unlockAndStartApp();
+        await unlockAndStartApp();
       } else {
         errBox.classList.remove('hidden');
         document.getElementById('teamPasswordInput').focus();
@@ -1412,11 +1679,19 @@
         populateTourFilterSelect();
         renderAll();
         lucide.createIcons();
-      } else {
-        setTimeout(() => {
-          if (map) map.invalidateSize();
-        }, 60);
       }
+
+      // Wymuś przeliczenie wymiarów mapy po odblokowaniu widoku
+      setTimeout(() => {
+        if (map) {
+          map.invalidateSize();
+        }
+      }, 60);
+      setTimeout(() => {
+        if (map) {
+          map.invalidateSize();
+        }
+      }, 250);
 
       initSupabaseClient();
       await pullStateFromSupabase(false);
@@ -1509,7 +1784,6 @@
           (!Array.isArray(payload.gigs) && !Array.isArray(payload.clubs));
 
         if (!data || isEmptyPayload) {
-          // Baza jest jeszcze pusta — wgrywamy aktualny stan startowy do chmury
           await pushStateToSupabase(false);
           if (notifyUser) {
             showToast('Baza w chmurze była pusta — wysłano bieżący stan zespołu!', '☁️');
@@ -1758,6 +2032,7 @@
             maxZoom: styleCfg.maxZoom || 19,
           }).addTo(map);
         }
+        setTimeout(() => map.invalidateSize(), 40);
       }
 
       savePreferencesToStorage();
@@ -1775,6 +2050,12 @@
       activeUiThemeId = themeCfg.id;
 
       const root = document.documentElement;
+      if (themeCfg.id === 'light_daylight' || themeCfg.id === 'warm_parchment') {
+        root.classList.remove('dark');
+      } else {
+        root.classList.add('dark');
+      }
+
       Object.entries(themeCfg.vars).forEach(([cssVar, value]) => {
         root.style.setProperty(cssVar, value);
       });
@@ -1816,6 +2097,12 @@
         openGigModalForNew(lat, lon);
         await reverseGeocodeGigPoint(lat, lon);
       });
+
+      window.addEventListener('resize', () => {
+        if (map) {
+          map.invalidateSize();
+        }
+      });
     }
 
     function fitMapToVisibleGigs() {
@@ -1852,7 +2139,7 @@
         tabClubsBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold th-muted hover:opacity-100 flex items-center gap-1.5 transition';
 
         setTimeout(() => {
-          map.invalidateSize();
+          if (map) map.invalidateSize();
         }, 60);
       } else {
         mapContainer.classList.add('hidden');
@@ -1888,7 +2175,7 @@
 
       lucide.createIcons();
       setTimeout(() => {
-        map.invalidateSize();
+        if (map) map.invalidateSize();
       }, 220);
     }
 
@@ -2297,7 +2584,6 @@
         const warnings = getProximityWarnings(gig, gigs);
         const hasWarning = warnings.length > 0;
 
-        // Symbol wewnątrz znacznika: '!' przy ostrzeżeniu, '✓' przy zagranym
         let innerSymbol = '';
         if (hasWarning) {
           innerSymbol = '!';
@@ -2403,7 +2689,6 @@
         16
       );
 
-      // Mini-podglądy obrysów statusów
       const confirmedOutline = buildShapeSVG('circle', '#334155', '#22c55e', 'none', 1, '', 15);
       const negotiatingOutline = buildShapeSVG('circle', '#334155', '#f59e0b', '4, 2.5', 0.95, '', 15);
       const ideaOutline = buildShapeSVG('circle', '#334155', '#38bdf8', '2, 2.5', 0.65, '', 15);
