@@ -1075,6 +1075,95 @@
   </div>
 
   <!-- =========================================================
+       MODAL: DODAWANIE / EDYCJA KLUBU W BAZIE
+       ========================================================= -->
+  <div id="clubModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="th-card border th-border-strong rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden my-auto">
+      <div class="px-5 py-3.5 th-header border-b flex items-center justify-between">
+        <h2 id="clubModalTitle" class="text-base sm:text-lg font-bold th-text">Dodaj klub do Bazy Klubów</h2>
+        <button onclick="closeClubModal()" class="th-muted hover:opacity-100 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="clubForm" onsubmit="saveClub(event)" class="p-5 space-y-3.5">
+        <input type="hidden" id="clubId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium th-muted mb-1">Nazwa klubu *</label>
+            <input id="clubName" type="text" required placeholder="np. VooDoo Club" class="w-full th-input border rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium th-muted mb-1">Miasto *</label>
+            <input id="clubCity" type="text" required placeholder="np. Warszawa" class="w-full th-input border rounded-xl px-3 py-2 text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium th-muted mb-1">Kraj</label>
+            <input id="clubCountry" type="text" value="Polska" placeholder="Polska" class="w-full th-input border rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div class="flex items-end">
+            <button
+              type="button"
+              id="clubGeocodeBtn"
+              onclick="findClubCoordsByName()"
+              class="w-full py-2 px-3 rounded-xl th-accent-soft border text-xs font-semibold transition"
+            >
+              Znajdź na mapie po nazwie i mieście
+            </button>
+          </div>
+        </div>
+
+        <div class="th-card-inner p-3 rounded-xl border th-border space-y-2">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] th-muted mb-1">Wklej z Google Maps</label>
+              <input
+                id="clubPasteCoords"
+                type="text"
+                oninput="parseClubPastedCoords(this.value)"
+                placeholder="52.2238, 20.9619"
+                class="w-full th-input border rounded-lg px-2.5 py-1.5 text-xs"
+              />
+            </div>
+            <div>
+              <label class="block text-[11px] th-muted mb-1">Szerokość (Lat) *</label>
+              <input id="clubLat" type="number" step="any" required placeholder="52.2238" class="w-full th-input border rounded-lg px-2.5 py-1.5 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] th-muted mb-1">Długość (Lon) *</label>
+              <input id="clubLon" type="number" step="any" required placeholder="20.9619" class="w-full th-input border rounded-lg px-2.5 py-1.5 text-xs" />
+            </div>
+          </div>
+          <p id="clubGeoMsg" class="text-[11px] th-muted"></p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium th-muted mb-1">Opcjonalna notatka o klubie</label>
+          <textarea
+            id="clubNotes"
+            rows="2"
+            placeholder="Pojemność, kontakt do bookera, dostępny backline, warunki..."
+            class="w-full th-input border rounded-xl px-3 py-2 text-sm"
+          ></textarea>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2.5 border-t th-border">
+          <button type="button" onclick="closeClubModal()" class="px-4 py-2 rounded-xl text-sm font-medium th-input border transition">
+            Anuluj
+          </button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold th-accent-bg transition">
+            Zapisz klub
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
        MODAL: DODAWANIE / EDYCJA ZESPOŁU W BAZIE
        ========================================================= -->
   <div id="bandModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
@@ -3663,6 +3752,64 @@
       document.getElementById('gigModal').classList.remove('hidden');
     }
 
+    function openGigModalForEdit(gigId) {
+      const gig = gigs.find((g) => g.id === gigId);
+      if (!gig) return;
+
+      populateClubPresetsDropdown();
+      populateExistingToursDatalist();
+
+      document.getElementById('gigModalTitle').textContent = `Edytuj koncert: ${gig.venue || gig.city}`;
+      document.getElementById('gigId').value = gig.id;
+      document.getElementById('gigClubPresetSelect').value = '';
+      document.getElementById('gigGeocodeQuery').value = '';
+      document.getElementById('gigPasteCoords').value = `${gig.lat}, ${gig.lon}`;
+      document.getElementById('gigLat').value = gig.lat;
+      document.getElementById('gigLon').value = gig.lon;
+      document.getElementById('gigVenue').value = gig.venue || '';
+      document.getElementById('gigCity').value = gig.city;
+      document.getElementById('gigCountry').value = gig.country || 'Polska';
+      document.getElementById('gigDate').value = gig.date || '';
+      document.getElementById('gigStatus').value = gig.status;
+      document.getElementById('gigTourName').value = gig.tourName || '';
+      document.getElementById('gigBandsWith').value = gig.bandsWith || '';
+      document.getElementById('gigBandsNeeded').value = gig.bandsNeeded || '';
+      document.getElementById('gigNotes').value = gig.notes || '';
+      document.getElementById('saveClubToDbCheckbox').checked = false;
+      document.getElementById('gigGeoStatusMsg').textContent = 'Możesz zmienić klub z bazy lub skorygować Lat/Lon.';
+
+      document.getElementById('gigModal').classList.remove('hidden');
+      checkGigFormProximity();
+    }
+
+    function closeGigModal() {
+      document.getElementById('gigModal').classList.add('hidden');
+    }
+
+    function parseGigPastedCoords(raw) {
+      const match = raw.trim().match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);
+      if (match) {
+        const lat = parseFloat(match[1]);
+        const lon = parseFloat(match[2]);
+        if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+          document.getElementById('gigLat').value = lat;
+          document.getElementById('gigLon').value = lon;
+          document.getElementById('gigGeoStatusMsg').textContent = `✅ Rozpoznano współrzędne: ${lat}, ${lon}`;
+          checkGigFormProximity();
+        }
+      }
+    }
+
+    async function searchGigLocationGlobal() {
+      const query = document.getElementById('gigGeocodeQuery').value.trim();
+      const msg = document.getElementById('gigGeoStatusMsg');
+      const btn = document.getElementById('gigSearchGeoBtn');
+
+      if (!query) {
+        msg.textContent = '⚠️ Wpisz nazwę miasta lub klubu (w Polsce lub za granicą).';
+        return;
+      }
+
       btn.disabled = true;
       btn.textContent = 'Szukam...';
       msg.textContent = 'Szukam lokalizacji na mapie świata...';
@@ -4282,95 +4429,6 @@
       if (map) map.setView([51.2, 18.5], 6);
       closeSettingsModal();
       showToast('Przywrócono przykładowe dane koncertów, klubów i zespołów.', '🔄');
-    }
-        showToast(`Zaktualizowano klub: ${name}`, '✅');
-      } else {
-        savedClubId = 'club-' + Date.now();
-        clubs.push({ id: savedClubId, name, city, country, lat, lon, notes });
-        showToast(`Dodano klub do bazy: ${name}`, '🏛️');
-      }
-
-      saveClubsToStorage();
-      closeClubModal();
-      renderClubsDirectory();
-
-      if (!document.getElementById('gigModal').classList.contains('hidden')) {
-        populateClubPresetsDropdown();
-        document.getElementById('gigClubPresetSelect').value = savedClubId;
-        applyClubPreset(savedClubId);
-      }
-    }
-
-    function deleteClub(clubId) {
-      const club = clubs.find((c) => c.id === clubId);
-      if (!club) return;
-      clubs = clubs.filter((c) => c.id !== clubId);
-      saveClubsToStorage();
-      renderClubsDirectory();
-      showToast(`Usunięto klub z bazy: ${club.name}`, '🗑️');
-    }
-
-    // =========================================================
-    // 13. EKSPORT / IMPORT JSON ORAZ RESET DO DANYCH PRZYKŁADOWYCH
-    // =========================================================
-    function exportAllJSON() {
-      const payload = {
-        app: 'TourPlanner',
-        exportedAt: new Date().toISOString(),
-        gigs,
-        clubs,
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `tourplanner-zespol-${new Date().toISOString().split('T')[0]}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Pobrano kopię zapasową (.json) — możesz przesłać zespołowi!', '📤');
-    }
-
-    function importAllJSON(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        try {
-          const parsed = JSON.parse(e.target.result);
-          if (Array.isArray(parsed)) {
-            gigs = parsed;
-          } else {
-            if (Array.isArray(parsed.gigs)) gigs = parsed.gigs;
-            if (Array.isArray(parsed.clubs)) clubs = parsed.clubs;
-          }
-          saveGigsToStorage();
-          saveClubsToStorage();
-          renderAll();
-          if (activeMainTab === 'clubs') renderClubsDirectory();
-          closeSettingsModal();
-          showToast(`Zaimportowano ${gigs.length} koncertów i ${clubs.length} klubów!`, '📥');
-        } catch (err) {
-          showToast('Błąd odczytu pliku .json. Sprawdź poprawność pliku.', '❌');
-        }
-        event.target.value = '';
-      };
-      reader.readAsText(file);
-    }
-
-    function resetToDemoData() {
-      gigs = getDefaultGigs();
-      clubs = getDefaultClubs();
-      saveGigsToStorage();
-      saveClubsToStorage();
-      document.getElementById('tourFilterSelect').value = 'ALL';
-      document.getElementById('statusFilterSelect').value = 'ALL';
-      document.getElementById('gigSearchInput').value = '';
-      resetTimeFilters();
-      if (activeMainTab === 'clubs') renderClubsDirectory();
-      map.setView([51.2, 18.5], 6);
-      closeSettingsModal();
-      showToast('Przywrócono przykładowe dane koncertów i klubów.', '🔄');
     }
 
     // =========================================================
