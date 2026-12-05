@@ -744,15 +744,6 @@
           <div>
             <h3 class="text-sm font-bold th-text flex items-center gap-1.5">
               <i data-lucide="cloud" class="w-4 h-4 th-accent-text"></i>
-              Chmura zespołu (Supabase) i sesja
-            </h3>
-            <p id="settingsSyncInfo" class="text-xs th-muted mt-0.5">
-              Wszystkie zmiany automatycznie zapisują się w bazie zespołu. Możesz też wymusić ręczną synchronizację.
-        <!-- SEKCJA 3: SYNCHRONIZACJA Z CHMURĄ SUPABASE -->
-        <div class="space-y-3 pt-4 border-t th-border">
-          <div>
-            <h3 class="text-sm font-bold th-text flex items-center gap-1.5">
-              <i data-lucide="cloud" class="w-4 h-4 th-accent-text"></i>
               Chmura zespołu (Supabase)
             </h3>
             <p id="settingsSyncInfo" class="text-xs th-muted mt-0.5">
@@ -1516,8 +1507,6 @@
     // =========================================================
     // 3. DANE STARTOWE (KONCERTY, KLUBY I ZESPOŁY)
     // =========================================================
-    // 3. DANE STARTOWE (KONCERTY I KLUBY W POLSCE)
-    // =========================================================
     function getDefaultGigs() {
       const today = new Date();
       const addDays = (offset) => {
@@ -1795,16 +1784,13 @@
         lon: row.lon !== null && row.lon !== undefined ? Number(row.lon) : NaN,
         date: dateStr,
         status: row.status || 'negotiating',
-        tourName: row.tour_name ?? row.tourName ?? '',
-        bandsWith: row.bands_with ?? row.bandsWith ?? '',
-        bandsNeeded: row.bands_needed ?? row.bandsNeeded ?? '',
+        tourName: row.tour_name || row.tourName || '',
+        bandsWith: row.bands_with || row.bandsWith || '',
+        bandsNeeded: row.bands_needed || row.bandsNeeded || '',
         notes: row.notes || '',
       };
     }
 
-    /**
-     * Mapowanie rekordów na kolumny tabeli `clubs` w Supabase.
-     */
     function mapClubToDbRow(club) {
       return {
         id: String(club.id),
@@ -1858,21 +1844,55 @@
       };
     }
 
-    // =========================================================
-    // 5. INICJALIZACJA I SYNCHRONIZACJA SUPABASE (BEZ BRAMKI HASŁA)
-    // =========================================================
-    window.onload = function () {
-      loadPreferencesFromStorage();
-      applyUiTheme(activeUiThemeId, false);
-      if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        lucide.createIcons();
+    function safeStorageGet(key) {
+      try {
+        return window.localStorage.getItem(key);
+      } catch (e) {
+        return null;
       }
-      unlockAndStartApp();
-    };
+    }
+
+    function safeStorageSet(key, value) {
+      try {
+        window.localStorage.setItem(key, value);
+      } catch (e) {
+        // Ignoruj gdy storage jest zablokowane (np. w restrykcyjnym iframe)
+      }
+    }
+
+    function safeRenderIcons() {
+      try {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      } catch (e) {
+        // Ignoruj błędy ikon
+      }
+    }
+
+    // =========================================================
+    // 5. INICJALIZACJA APLIKACJI I SYNCHRONIZACJA 3 TABEL SUPABASE
+    // =========================================================
+    function startApp() {
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+          unlockAndStartApp();
+        }, { once: true });
+      } else {
+        unlockAndStartApp();
+      }
+      window.addEventListener('load', () => {
+        if (map) {
+          map.invalidateSize();
+        }
+      });
+    }
 
     async function unlockAndStartApp() {
       if (!appInitialized) {
         appInitialized = true;
+        loadPreferencesFromStorage();
+        applyUiTheme(activeUiThemeId, false);
         loadDataFromStorage();
         initMap();
         applyMapStyle(activeMapStyleId, false);
@@ -1882,12 +1902,9 @@
         populateTourFilterSelect();
         populateYearFilterSelect();
         renderAll();
-        if (window.lucide && typeof window.lucide.createIcons === 'function') {
-          lucide.createIcons();
-        }
+        safeRenderIcons();
       }
 
-      // Wymuś przeliczenie wymiarów mapy po załadowaniu widoku
       setTimeout(() => {
         if (map) {
           map.invalidateSize();
@@ -1955,26 +1972,6 @@
       showToast(lastSyncMessage, icon);
     }
 
-    /**
-     * Synchronizuje pojedynczy rekord lub całą tablicę w wybranej tabeli ('gigs' | 'clubs' | 'bands').
-     */
-    async function syncTableRecords(tableName, records, mapperFn) {
-      if (!supabaseClient) return;
-      const rows = (Array.isArray(records) ? records : [records]).map(mapperFn);
-      if (rows.length === 0) return;
-      const { error } = await supabaseClient.from(tableName).upsert(rows, { onConflict: 'id' });
-      if (error) throw error;
-    }
-
-    async function deleteTableRecord(tableName, id) {
-      if (!supabaseClient || !id) return;
-      const { error } = await supabaseClient.from(tableName).delete().eq('id', id);
-      if (error) throw error;
-    }
-
-    /**
-     * Pobiera dane z trzech tabel (`gigs`, `clubs`, `bands`), a przy pustej bazie migruje ze starego `app_state` lub zasiewa domyślne wiersze.
-     */
     async function pullStateFromSupabase(notifyUser = false) {
       if (!supabaseClient) {
         setSyncStatus('error', 'Brak klienta Supabase — aplikacja działa w trybie lokalnym.');
@@ -1985,84 +1982,89 @@
 
       try {
         const [gigsRes, clubsRes, bandsRes] = await Promise.all([
-          supabaseClient.from('gigs').select('*').order('gig_date', { ascending: true, nullsFirst: false }),
+          supabaseClient.from('gigs').select('*').order('gig_date', { ascending: true }),
           supabaseClient.from('clubs').select('*').order('city', { ascending: true }),
           supabaseClient.from('bands').select('*').order('name', { ascending: true }),
         ]);
+
+        const tablesMissing =
+          (gigsRes.error && /does not exist|relation/i.test(gigsRes.error.message || '')) ||
+          (clubsRes.error && /does not exist|relation/i.test(clubsRes.error.message || '')) ||
+          (bandsRes.error && /does not exist|relation/i.test(bandsRes.error.message || ''));
+
+        if (tablesMissing) {
+          const { data: legacyData } = await supabaseClient
+            .from(LEGACY_STATE_TABLE)
+            .select('payload')
+            .eq('id', LEGACY_STATE_ROW_ID)
+            .maybeSingle();
+
+          if (legacyData && legacyData.payload) {
+            if (Array.isArray(legacyData.payload.gigs) && legacyData.payload.gigs.length) {
+              gigs = legacyData.payload.gigs;
+              safeStorageSet(STORAGE_GIGS_KEY, JSON.stringify(gigs));
+            }
+            if (Array.isArray(legacyData.payload.clubs) && legacyData.payload.clubs.length) {
+              clubs = legacyData.payload.clubs;
+              safeStorageSet(STORAGE_CLUBS_KEY, JSON.stringify(clubs));
+            }
+          }
+          setSyncStatus(
+            'error',
+            'Brak tabel gigs/clubs/bands w Supabase — uruchom skrypt SQL z instrukcji (działa kopia lokalna).'
+          );
+          renderAll();
+          return;
+        }
 
         if (gigsRes.error) throw gigsRes.error;
         if (clubsRes.error) throw clubsRes.error;
         if (bandsRes.error) throw bandsRes.error;
 
-        const dbGigsEmpty = !gigsRes.data || gigsRes.data.length === 0;
-        const dbClubsEmpty = !clubsRes.data || clubsRes.data.length === 0;
-        const dbBandsEmpty = !bandsRes.data || bandsRes.data.length === 0;
+        const hasAnyRows =
+          (gigsRes.data && gigsRes.data.length > 0) ||
+          (clubsRes.data && clubsRes.data.length > 0) ||
+          (bandsRes.data && bandsRes.data.length > 0);
 
-        if (dbGigsEmpty && dbClubsEmpty && dbBandsEmpty) {
-          // Próba migracji z legacy app_state jeśli istnieje
-          let migratedFromLegacy = false;
-          try {
-            const { data: legacyRow } = await supabaseClient
-              .from(LEGACY_STATE_TABLE)
-              .select('payload')
-              .eq('id', LEGACY_STATE_ROW_ID)
-              .maybeSingle();
+        if (!hasAnyRows) {
+          const { data: legacyData } = await supabaseClient
+            .from(LEGACY_STATE_TABLE)
+            .select('payload')
+            .eq('id', LEGACY_STATE_ROW_ID)
+            .maybeSingle();
 
-            const payload = legacyRow && legacyRow.payload ? legacyRow.payload : null;
-            if (payload && (Array.isArray(payload.gigs) || Array.isArray(payload.clubs))) {
-              if (Array.isArray(payload.gigs) && payload.gigs.length > 0) {
-                gigs = payload.gigs.map(mapDbRowToGig);
-              }
-              if (Array.isArray(payload.clubs) && payload.clubs.length > 0) {
-                clubs = payload.clubs.map(mapDbRowToClub);
-              }
-              if (Array.isArray(payload.bands) && payload.bands.length > 0) {
-                bands = payload.bands.map(mapDbRowToBand);
-              }
-              migratedFromLegacy = true;
+          if (legacyData && legacyData.payload) {
+            if (Array.isArray(legacyData.payload.gigs) && legacyData.payload.gigs.length) {
+              gigs = legacyData.payload.gigs;
             }
-          } catch (e) {
-            // Brak tabeli app_state nie jest błędem krytycznym
+            if (Array.isArray(legacyData.payload.clubs) && legacyData.payload.clubs.length) {
+              clubs = legacyData.payload.clubs;
+            }
           }
-
           await pushStateToSupabase(false);
-          if (notifyUser) {
-            showToast(
-              migratedFromLegacy
-                ? 'Zmigrowano dane z app_state do tabel gigs, clubs i bands!'
-                : 'Zainicjowano tabele gigs, clubs i bands w bazie Supabase!',
-              '☁️'
-            );
-          }
         } else {
-          if (!dbGigsEmpty) {
-            gigs = gigsRes.data.map(mapDbRowToGig);
-            localStorage.setItem(STORAGE_GIGS_KEY, JSON.stringify(gigs));
-          }
-          if (!dbClubsEmpty) {
-            clubs = clubsRes.data.map(mapDbRowToClub);
-            localStorage.setItem(STORAGE_CLUBS_KEY, JSON.stringify(clubs));
-            updateClubsBadge();
-          }
-          if (!dbBandsEmpty) {
-            bands = bandsRes.data.map(mapDbRowToBand);
-            localStorage.setItem(STORAGE_BANDS_KEY, JSON.stringify(bands));
-            updateBandsBadge();
-          }
+          gigs = (gigsRes.data || []).map(mapDbRowToGig);
+          clubs = (clubsRes.data || []).map(mapDbRowToClub);
+          bands = (bandsRes.data || []).map(mapDbRowToBand);
+          safeStorageSet(STORAGE_GIGS_KEY, JSON.stringify(gigs));
+          safeStorageSet(STORAGE_CLUBS_KEY, JSON.stringify(clubs));
+          safeStorageSet(STORAGE_BANDS_KEY, JSON.stringify(bands));
         }
 
+        updateClubsBadge();
+        updateBandsBadge();
         renderAll();
         if (activeMainTab === 'clubs') renderClubsDirectory();
         if (activeMainTab === 'bands') renderBandsDirectory();
 
         const timeLabel = new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        setSyncStatus('synced', `Zsynchronizowano tabele gigs, clubs i bands (${timeLabel}).`);
+        setSyncStatus('synced', `Zsynchronizowano tabele gigs, clubs, bands (${timeLabel}).`);
         if (notifyUser) {
           showToast(`Pobrano: ${gigs.length} koncertów, ${clubs.length} klubów, ${bands.length} zespołów.`, '☁️');
         }
       } catch (err) {
         const errText = err && err.message ? err.message : String(err);
-        setSyncStatus('error', `Błąd odczytu tabel Supabase (${errText}). Działasz na lokalnej kopii.`);
+        setSyncStatus('error', `Błąd odczytu z Supabase (${errText}). Działasz na lokalnej kopii.`);
         if (notifyUser) {
           showToast(`Błąd pobierania z chmury: ${errText}`, '❌');
         }
@@ -2075,19 +2077,26 @@
         return;
       }
 
-      setSyncStatus('syncing', 'Zapisywanie wierszy do tabel gigs, clubs i bands...');
+      setSyncStatus('syncing', 'Zapisywanie wierszy w tabelach gigs, clubs i bands...');
 
       try {
-        await Promise.all([
-          syncTableRecords('gigs', gigs, mapGigToDbRow),
-          syncTableRecords('clubs', clubs, mapClubToDbRow),
-          syncTableRecords('bands', bands, mapBandToDbRow),
-        ]);
+        if (gigs.length > 0) {
+          const { error } = await supabaseClient.from('gigs').upsert(gigs.map(mapGigToDbRow), { onConflict: 'id' });
+          if (error) throw error;
+        }
+        if (clubs.length > 0) {
+          const { error } = await supabaseClient.from('clubs').upsert(clubs.map(mapClubToDbRow), { onConflict: 'id' });
+          if (error) throw error;
+        }
+        if (bands.length > 0) {
+          const { error } = await supabaseClient.from('bands').upsert(bands.map(mapBandToDbRow), { onConflict: 'id' });
+          if (error) throw error;
+        }
 
         const timeLabel = new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        setSyncStatus('synced', `Zsynchronizowano tabele gigs, clubs i bands (${timeLabel}).`);
+        setSyncStatus('synced', `Zapisano w bazie Supabase (${timeLabel}).`);
         if (notifyUser) {
-          showToast('Wszystkie wiersze zapisano w tabelach gigs, clubs i bands!', '☁️');
+          showToast('Wszystkie tabele (gigs, clubs, bands) zsynchronizowane!', '☁️');
         }
       } catch (err) {
         const errText = err && err.message ? err.message : String(err);
@@ -2098,9 +2107,28 @@
       }
     }
 
+    async function syncSingleRow(tableName, rowObj, deleteId) {
+      if (!supabaseClient) return;
+      setSyncStatus('syncing', `Synchronizacja tabeli ${tableName}...`);
+      try {
+        if (deleteId) {
+          const { error } = await supabaseClient.from(tableName).delete().eq('id', String(deleteId));
+          if (error) throw error;
+        } else if (rowObj) {
+          const { error } = await supabaseClient.from(tableName).upsert(rowObj, { onConflict: 'id' });
+          if (error) throw error;
+        }
+        const timeLabel = new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        setSyncStatus('synced', `Zsynchronizowano z bazą Supabase (${timeLabel}).`);
+      } catch (err) {
+        const errText = err && err.message ? err.message : String(err);
+        setSyncStatus('error', `Błąd synchronizacji (${errText}). Zmiana zachowana lokalnie.`);
+      }
+    }
+
     function loadPreferencesFromStorage() {
       try {
-        const raw = localStorage.getItem(STORAGE_PREFS_KEY);
+        const raw = safeStorageGet(STORAGE_PREFS_KEY);
         if (raw) {
           const prefs = JSON.parse(raw);
           if (prefs.mapStyleId && MAP_STYLES[prefs.mapStyleId]) {
@@ -2117,7 +2145,7 @@
 
     function savePreferencesToStorage() {
       try {
-        localStorage.setItem(
+        safeStorageSet(
           STORAGE_PREFS_KEY,
           JSON.stringify({
             mapStyleId: activeMapStyleId,
@@ -2131,17 +2159,17 @@
 
     function loadDataFromStorage() {
       try {
-        const rawGigs = localStorage.getItem(STORAGE_GIGS_KEY);
-        const rawClubs = localStorage.getItem(STORAGE_CLUBS_KEY);
-        const rawBands = localStorage.getItem(STORAGE_BANDS_KEY);
+        const rawGigs = safeStorageGet(STORAGE_GIGS_KEY);
+        const rawClubs = safeStorageGet(STORAGE_CLUBS_KEY);
+        const rawBands = safeStorageGet(STORAGE_BANDS_KEY);
 
         gigs = rawGigs ? JSON.parse(rawGigs) : getDefaultGigs();
         clubs = rawClubs ? JSON.parse(rawClubs) : getDefaultClubs();
         bands = rawBands ? JSON.parse(rawBands) : getDefaultBands();
 
-        if (!rawGigs) localStorage.setItem(STORAGE_GIGS_KEY, JSON.stringify(gigs));
-        if (!rawClubs) localStorage.setItem(STORAGE_CLUBS_KEY, JSON.stringify(clubs));
-        if (!rawBands) localStorage.setItem(STORAGE_BANDS_KEY, JSON.stringify(bands));
+        if (!rawGigs) safeStorageSet(STORAGE_GIGS_KEY, JSON.stringify(gigs));
+        if (!rawClubs) safeStorageSet(STORAGE_CLUBS_KEY, JSON.stringify(clubs));
+        if (!rawBands) safeStorageSet(STORAGE_BANDS_KEY, JSON.stringify(bands));
       } catch (e) {
         gigs = getDefaultGigs();
         clubs = getDefaultClubs();
@@ -2149,78 +2177,39 @@
       }
     }
 
-    function saveGigsToStorage(changedGig = null, deletedGigId = null) {
-      try {
-        localStorage.setItem(STORAGE_GIGS_KEY, JSON.stringify(gigs));
-      } catch (e) {
-        showToast('Błąd zapisu koncertów w pamięci przeglądarki.', '⚠️');
+    function saveGigsToStorage(changedGig = null, deletedId = null) {
+      safeStorageSet(STORAGE_GIGS_KEY, JSON.stringify(gigs));
+      if (deletedId) {
+        syncSingleRow('gigs', null, deletedId);
+      } else if (changedGig) {
+        syncSingleRow('gigs', mapGigToDbRow(changedGig), null);
+      } else {
+        pushStateToSupabase(false);
       }
-      if (!supabaseClient) return;
-      setSyncStatus('syncing', 'Zapisywanie koncertu w tabeli gigs...');
-      (async () => {
-        try {
-          if (deletedGigId) {
-            await deleteTableRecord('gigs', deletedGigId);
-          } else if (changedGig) {
-            await syncTableRecords('gigs', [changedGig], mapGigToDbRow);
-          } else {
-            await syncTableRecords('gigs', gigs, mapGigToDbRow);
-          }
-          setSyncStatus('synced', `Zsynchronizowano tabelę gigs (${new Date().toLocaleTimeString('pl-PL')}).`);
-        } catch (err) {
-          setSyncStatus('error', `Błąd zapisu do tabeli gigs: ${err.message || err}`);
-        }
-      })();
     }
 
-    function saveClubsToStorage(changedClub = null, deletedClubId = null) {
-      try {
-        localStorage.setItem(STORAGE_CLUBS_KEY, JSON.stringify(clubs));
-        updateClubsBadge();
-      } catch (e) {
-        showToast('Błąd zapisu klubów w pamięci przeglądarki.', '⚠️');
+    function saveClubsToStorage(changedClub = null, deletedId = null) {
+      safeStorageSet(STORAGE_CLUBS_KEY, JSON.stringify(clubs));
+      updateClubsBadge();
+      if (deletedId) {
+        syncSingleRow('clubs', null, deletedId);
+      } else if (changedClub) {
+        syncSingleRow('clubs', mapClubToDbRow(changedClub), null);
+      } else {
+        pushStateToSupabase(false);
       }
-      if (!supabaseClient) return;
-      setSyncStatus('syncing', 'Zapisywanie klubu w tabeli clubs...');
-      (async () => {
-        try {
-          if (deletedClubId) {
-            await deleteTableRecord('clubs', deletedClubId);
-          } else if (changedClub) {
-            await syncTableRecords('clubs', [changedClub], mapClubToDbRow);
-          } else {
-            await syncTableRecords('clubs', clubs, mapClubToDbRow);
-          }
-          setSyncStatus('synced', `Zsynchronizowano tabelę clubs (${new Date().toLocaleTimeString('pl-PL')}).`);
-        } catch (err) {
-          setSyncStatus('error', `Błąd zapisu do tabeli clubs: ${err.message || err}`);
-        }
-      })();
     }
 
-    function saveBandsToStorage(changedBand = null, deletedBandId = null) {
-      try {
-        localStorage.setItem(STORAGE_BANDS_KEY, JSON.stringify(bands));
-        updateBandsBadge();
-      } catch (e) {
-        showToast('Błąd zapisu zespołów w pamięci przeglądarki.', '⚠️');
+    function saveBandsToStorage(changedBand = null, deletedId = null) {
+      safeStorageSet(STORAGE_BANDS_KEY, JSON.stringify(bands));
+      updateBandsBadge();
+      if (deletedId) {
+        syncSingleRow('bands', null, deletedId);
+      } else if (changedBand) {
+        syncSingleRow('bands', mapBandToDbRow(changedBand), null);
+      } else {
+        pushStateToSupabase(false);
       }
-      if (!supabaseClient) return;
-      setSyncStatus('syncing', 'Zapisywanie zespołu w tabeli bands...');
-      (async () => {
-        try {
-          if (deletedBandId) {
-            await deleteTableRecord('bands', deletedBandId);
-          } else if (changedBand) {
-            await syncTableRecords('bands', [changedBand], mapBandToDbRow);
-          } else {
-            await syncTableRecords('bands', bands, mapBandToDbRow);
-          }
-          setSyncStatus('synced', `Zsynchronizowano tabelę bands (${new Date().toLocaleTimeString('pl-PL')}).`);
-        } catch (err) {
-          setSyncStatus('error', `Błąd zapisu do tabeli bands: ${err.message || err}`);
-        }
-      })();
     }
 
     function updateClubsBadge() {
@@ -2239,7 +2228,7 @@
     function openSettingsModal() {
       renderSettingsOptions();
       document.getElementById('settingsModal').classList.remove('hidden');
-      lucide.createIcons();
+      safeRenderIcons();
     }
 
     function closeSettingsModal() {
@@ -2248,56 +2237,60 @@
 
     function renderSettingsOptions() {
       const mapGrid = document.getElementById('mapStylesGrid');
-      mapGrid.innerHTML = Object.values(MAP_STYLES)
-        .map((st) => {
-          const isSelected = st.id === activeMapStyleId;
-          return `
-            <button
-              type="button"
-              onclick="applyMapStyle('${st.id}', true)"
-              class="text-left p-3 rounded-xl border transition flex flex-col justify-between gap-2 ${
-                isSelected ? 'th-accent-soft font-semibold' : 'th-card-inner th-border hover:opacity-90'
-              }"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-bold th-text">${escapeHtml(st.name)}</span>
-                <div class="flex items-center gap-1 shrink-0">
-                  ${st.previewColors
-                    .map((c) => `<span class="w-3 h-3 rounded-full border border-black/30" style="background:${c}"></span>`)
-                    .join('')}
+      if (mapGrid) {
+        mapGrid.innerHTML = Object.values(MAP_STYLES)
+          .map((st) => {
+            const isSelected = st.id === activeMapStyleId;
+            return `
+              <button
+                type="button"
+                onclick="applyMapStyle('${st.id}', true)"
+                class="text-left p-3 rounded-xl border transition flex flex-col justify-between gap-2 ${
+                  isSelected ? 'th-accent-soft font-semibold' : 'th-card-inner th-border hover:opacity-90'
+                }"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold th-text">${escapeHtml(st.name)}</span>
+                  <div class="flex items-center gap-1 shrink-0">
+                    ${st.previewColors
+                      .map((c) => `<span class="w-3 h-3 rounded-full border border-black/30" style="background:${c}"></span>`)
+                      .join('')}
+                  </div>
                 </div>
-              </div>
-              <p class="text-[11px] th-muted leading-snug">${escapeHtml(st.desc)}</p>
-            </button>
-          `;
-        })
-        .join('');
+                <p class="text-[11px] th-muted leading-snug">${escapeHtml(st.desc)}</p>
+              </button>
+            `;
+          })
+          .join('');
+      }
 
       const themesGrid = document.getElementById('uiThemesGrid');
-      themesGrid.innerHTML = Object.values(UI_THEMES)
-        .map((th) => {
-          const isSelected = th.id === activeUiThemeId;
-          return `
-            <button
-              type="button"
-              onclick="applyUiTheme('${th.id}', true)"
-              class="text-left p-3 rounded-xl border transition flex items-center justify-between gap-3 ${
-                isSelected ? 'th-accent-soft' : 'th-card-inner th-border hover:opacity-90'
-              }"
-            >
-              <div class="min-w-0">
-                <div class="text-xs font-bold th-text truncate">${escapeHtml(th.name)}</div>
-                <div class="text-[11px] th-muted truncate mt-0.5">${escapeHtml(th.desc)}</div>
-              </div>
-              <div class="flex items-center gap-1 shrink-0">
-                ${th.swatches
-                  .map((c) => `<span class="w-4 h-4 rounded-full border border-black/30 shadow-sm" style="background:${c}"></span>`)
-                  .join('')}
-              </div>
-            </button>
-          `;
-        })
-        .join('');
+      if (themesGrid) {
+        themesGrid.innerHTML = Object.values(UI_THEMES)
+          .map((th) => {
+            const isSelected = th.id === activeUiThemeId;
+            return `
+              <button
+                type="button"
+                onclick="applyUiTheme('${th.id}', true)"
+                class="text-left p-3 rounded-xl border transition flex items-center justify-between gap-3 ${
+                  isSelected ? 'th-accent-soft' : 'th-card-inner th-border hover:opacity-90'
+                }"
+              >
+                <div class="min-w-0">
+                  <div class="text-xs font-bold th-text truncate">${escapeHtml(th.name)}</div>
+                  <div class="text-[11px] th-muted truncate mt-0.5">${escapeHtml(th.desc)}</div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  ${th.swatches
+                    .map((c) => `<span class="w-4 h-4 rounded-full border border-black/30 shadow-sm" style="background:${c}"></span>`)
+                    .join('')}
+                </div>
+              </button>
+            `;
+          })
+          .join('');
+      }
     }
 
     function applyMapStyle(styleId, notify = true) {
@@ -2308,7 +2301,7 @@
       root.style.setProperty('--map-tile-filter', styleCfg.tileFilter || 'none');
       root.style.setProperty('--map-bg', styleCfg.bgColor || '#0f172a');
 
-      if (map) {
+      if (map && window.L) {
         if (!currentTileLayer || currentTileLayer._url !== styleCfg.url) {
           if (currentTileLayer) {
             map.removeLayer(currentTileLayer);
@@ -2372,6 +2365,10 @@
     // 7. INICJALIZACJA MAPY LEAFLET
     // =========================================================
     function initMap() {
+      if (!window.L) {
+        setSyncStatus('error', 'Brak biblioteki Leaflet — lista koncertów i kalendarz działają w trybie offline.');
+        return;
+      }
       map = L.map('map', {
         zoomControl: true,
         worldCopyJump: true,
@@ -2395,6 +2392,7 @@
     }
 
     function fitMapToVisibleGigs() {
+      if (!map) return;
       const visible = getFilteredGigs().filter((g) => !isNaN(g.lat) && !isNaN(g.lon));
       if (visible.length === 0) {
         map.setView([51.2, 18.5], 6);
@@ -2462,7 +2460,7 @@
         icon.setAttribute('data-lucide', 'panel-right-close');
       }
 
-      lucide.createIcons();
+      safeRenderIcons();
       setTimeout(() => {
         if (map) map.invalidateSize();
       }, 220);
@@ -2577,7 +2575,7 @@
         tabBandsBtn.className = activeTabClass;
         renderBandsDirectory();
       }
-      lucide.createIcons();
+      safeRenderIcons();
     }
 
     function setEventsSubview(subview) {
@@ -2608,10 +2606,10 @@
           if (map) map.invalidateSize();
         }, 60);
       }
-      lucide.createIcons();
+      safeRenderIcons();
     }
 
-    function changeCalendarMonth(deltaMonths) {
+  function changeCalendarMonth(deltaMonths) {
       calendarMonthDate = new Date(
         calendarMonthDate.getFullYear(),
         calendarMonthDate.getMonth() + deltaMonths,
@@ -2999,10 +2997,10 @@
       if (activeEventsSubview === 'calendar') {
         renderCalendarView();
       }
-      lucide.createIcons();
+      safeRenderIcons();
     }
 
-    function formatDatePL(dateStr) {
+  function formatDatePL(dateStr) {
       if (!dateStr) return 'Termin do ustalenia';
       const [y, m, d] = dateStr.split('-');
       return `${d}.${m}.${y}`;
@@ -3211,6 +3209,7 @@
     }
 
     function renderMapMarkers(filteredGigs) {
+      if (!markersLayer || !window.L) return;
       markersLayer.clearLayers();
       markerRefs = {};
 
@@ -3377,6 +3376,7 @@
     }
 
     function renderRouteLines() {
+      if (!routeLayer || !window.L) return;
       routeLayer.clearLayers();
       const banner = document.getElementById('mapRouteBanner');
       const bannerText = document.getElementById('mapRouteSummaryText');
@@ -3441,30 +3441,62 @@
     function focusGigOnMap(gigId) {
       const gig = gigs.find((g) => g.id === gigId);
       if (!gig || isNaN(gig.lat) || isNaN(gig.lon)) return;
-      map.setView([gig.lat, gig.lon], 11, { animate: true });
+      if (map) {
+        map.setView([gig.lat, gig.lon], 11, { animate: true });
+      }
       if (markerRefs[gigId]) {
         markerRefs[gigId].openPopup();
       }
     }
 
     // =========================================================
-    // 11. FORMULARZ KONCERTU + WYBÓR Z BAZY KLUBÓW + GEOKODING
-    // =========================================================
-    function populateClubPresetsDropdown() {
-      const select = document.getElementById('gigClubPresetSelect');
-      select.innerHTML = `<option value="">— Wybierz klub z Bazy Klubów (${clubs.length}) —</option>`;
+  // 11. FORMULARZ KONCERTU + WYBÓR Z BAZY KLUBÓW + GEOKODING
+  // =========================================================
+  function applyClubPreset(clubId) {
+    if (!clubId) return;
+    const club = clubs.find((c) => c.id === clubId);
+    if (!club) return;
 
-      const sortedClubs = [...clubs].sort((a, b) => a.city.localeCompare(b.city) || a.name.localeCompare(b.name));
-      sortedClubs.forEach((c) => {
-        const opt = document.createElement('option');
-        opt.value = c.id;
-        opt.textContent = `${c.city} — ${c.name} (${c.country || 'Polska'})`;
-        select.appendChild(opt);
-      });
+    document.getElementById('gigVenue').value = club.name || '';
+    document.getElementById('gigCity').value = club.city || '';
+    document.getElementById('gigCountry').value = club.country || 'Polska';
+    if (!isNaN(Number(club.lat)) && !isNaN(Number(club.lon))) {
+      const lat = Number(club.lat);
+      const lon = Number(club.lon);
+      document.getElementById('gigLat').value = lat;
+      document.getElementById('gigLon').value = lon;
+      document.getElementById('gigPasteCoords').value = `${lat}, ${lon}`;
+      if (map) {
+        map.setView([lat, lon], 12);
+      }
     }
+    if (club.notes && !document.getElementById('gigNotes').value) {
+      document.getElementById('gigNotes').value = club.notes;
+    }
+    document.getElementById('gigGeoStatusMsg').textContent = `✅ Wczytano dane klubu: ${club.name} (${club.city})`;
+    checkGigFormProximity();
+  }
 
-    function populateExistingToursDatalist() {
+  function populateClubPresetsDropdown() {
+    const select = document.getElementById('gigClubPresetSelect');
+    if (!select) return;
+    select.innerHTML = `<option value="">— Wybierz klub z Bazy Klubów (${clubs.length}) —</option>`;
+
+    const sortedClubs = [...clubs].sort((a, b) =>
+      String(a.city || '').localeCompare(String(b.city || '')) ||
+      String(a.name || '').localeCompare(String(b.name || ''))
+    );
+    sortedClubs.forEach((c) => {
+      const opt = document.createElement('option');
+      opt.value = c.id;
+      opt.textContent = `${c.city} — ${c.name} (${c.country || 'Polska'})`;
+      select.appendChild(opt);
+    });
+  }
+
+  function populateExistingToursDatalist() {
       const dl = document.getElementById('existingToursDatalist');
+      if (!dl) return;
       const tours = getUniqueTourNames();
       dl.innerHTML = tours.map((t) => `<option value="${escapeHtml(t)}"></option>`).join('');
       renderGigBandsQuickInsert();
@@ -3507,6 +3539,9 @@
       }
     }
     function openGigModalForNew(lat = '', lon = '', presetDate = '') {
+      const hasLat = lat !== '' && lat !== null && lat !== undefined && !isNaN(Number(lat));
+      const hasLon = lon !== '' && lon !== null && lon !== undefined && !isNaN(Number(lon));
+
       populateClubPresetsDropdown();
       populateExistingToursDatalist();
 
@@ -3514,9 +3549,9 @@
       document.getElementById('gigId').value = '';
       document.getElementById('gigClubPresetSelect').value = '';
       document.getElementById('gigGeocodeQuery').value = '';
-      document.getElementById('gigPasteCoords').value = lat && lon ? `${lat}, ${lon}` : '';
-      document.getElementById('gigLat').value = lat;
-      document.getElementById('gigLon').value = lon;
+      document.getElementById('gigPasteCoords').value = hasLat && hasLon ? `${lat}, ${lon}` : '';
+      document.getElementById('gigLat').value = hasLat ? lat : '';
+      document.getElementById('gigLon').value = hasLon ? lon : '';
       document.getElementById('gigVenue').value = '';
       document.getElementById('gigCity').value = '';
       document.getElementById('gigCountry').value = 'Polska';
@@ -3527,11 +3562,14 @@
       document.getElementById('gigBandsNeeded').value = '';
       document.getElementById('gigNotes').value = '';
       document.getElementById('saveClubToDbCheckbox').checked = false;
-      document.getElementById('gigGeoStatusMsg').textContent = lat
+      document.getElementById('gigGeoStatusMsg').textContent = hasLat && hasLon
         ? 'Współrzędne pobrane z kliknięcia na mapie. Pobieram nazwę miasta i kraju...'
         : 'Wybierz klub z bazy powyżej, wyszukaj na mapie lub wklej współrzędne.';
       document.getElementById('gigModalProximityAlert').classList.add('hidden');
       document.getElementById('gigModal').classList.remove('hidden');
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        lucide.createIcons();
+      }
     }
 
     function openGigModalForEdit(gigId) {
@@ -3839,10 +3877,10 @@
         )
         .join('');
 
-      lucide.createIcons();
+      safeRenderIcons();
     }
 
-    function planGigInClub(clubId) {
+  function planGigInClub(clubId) {
       switchMainTab('map');
       openGigModalForNew();
       document.getElementById('gigClubPresetSelect').value = clubId;
@@ -4064,10 +4102,10 @@
         )
         .join('');
 
-      lucide.createIcons();
+      safeRenderIcons();
     }
 
-    function openBandModalForNew() {
+  function openBandModalForNew() {
       document.getElementById('bandModalTitle').textContent = 'Dodaj zespół do Bazy Zespołów';
       document.getElementById('bandId').value = '';
       document.getElementById('bandName').value = '';
@@ -4239,6 +4277,8 @@
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => box.classList.add('hidden'), 3600);
     }
+
+    startApp();
   </script>
 </body>
 </html>
