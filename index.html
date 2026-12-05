@@ -259,16 +259,8 @@
     <div class="flex flex-wrap items-center gap-3">
       <div class="flex items-center gap-2.5">
         <div class="w-9 h-9 rounded-xl th-accent-bg flex items-center justify-center shadow-lg shrink-0">
-          <i data-lucide="route" class="w-5 h-5"></i>
-        </div>
-        <div>
-          <h1 class="text-sm sm:text-base font-extrabold tracking-tight th-text leading-none">Planer Koncertów &amp; Trasy</h1>
-          <p class="text-[11px] th-muted mt-0.5 hidden sm:block">Mapa koncertów, mini-tras i alertów zespołu</p>
-        </div>
-      </div>
-
-      <!-- Zakładki: Mapa i Koncerty vs Baza Klubów -->
-      <nav class="flex items-center th-panel p-1 rounded-xl border th-border">
+      <!-- Zakładki: Mapa i Koncerty vs Baza Klubów vs Baza Zespołów -->
+      <nav class="flex flex-wrap items-center th-panel p-1 rounded-xl border th-border gap-0.5">
         <button
           id="tabMapBtn"
           onclick="switchMainTab('map')"
@@ -284,6 +276,14 @@
         >
           <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
           Baza Klubów (<span id="clubsCountBadge">0</span>)
+        </button>
+        <button
+          id="tabBandsBtn"
+          onclick="switchMainTab('bands')"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold th-muted hover:opacity-100 flex items-center gap-1.5 transition"
+        >
+          <i data-lucide="users" class="w-3.5 h-3.5"></i>
+          Baza Zespołów (<span id="bandsCountBadge">0</span>)
         </button>
       </nav>
     </div>
@@ -427,8 +427,29 @@
     <section id="mapSection" class="relative w-full lg:w-[66%] xl:w-[68%] h-[54vh] lg:h-[calc(100vh-102px)] transition-all duration-200">
       <div id="map" class="w-full h-full z-10"></div>
 
-      <!-- Przyciski sterowania na mapie -->
+      <!-- Przyciski sterowania na mapie (przełącznik Mapa / Kalendarz, lista, wycentrowanie) -->
       <div class="absolute top-3 right-3 z-20 flex flex-col items-end gap-2">
+        <div class="flex items-center gap-1.5 th-card border th-border-strong p-1 rounded-xl shadow-xl">
+          <button
+            id="subviewMapBtn"
+            type="button"
+            onclick="setEventsSubview('map')"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-bold th-accent-bg flex items-center gap-1.5 transition"
+          >
+            <i data-lucide="map" class="w-3.5 h-3.5"></i>
+            Mapa
+          </button>
+          <button
+            id="subviewCalendarBtn"
+            type="button"
+            onclick="setEventsSubview('calendar')"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-semibold th-muted hover:opacity-100 flex items-center gap-1.5 transition"
+          >
+            <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+            Kalendarz
+          </button>
+        </div>
+
         <button
           id="toggleListPanelBtn"
           onclick="toggleListPanel()"
@@ -439,6 +460,7 @@
         </button>
 
         <button
+          id="fitMapBtn"
           onclick="fitMapToVisibleGigs()"
           class="px-3 py-1.5 rounded-xl th-card border th-border-strong text-xs font-medium th-text shadow-xl flex items-center gap-1.5 hover:opacity-95 transition"
           title="Pokaż wszystkie widoczne koncerty na ekranie"
@@ -446,6 +468,80 @@
           <i data-lucide="maximize-2" class="w-3.5 h-3.5 th-accent-text"></i>
           Wycentruj trasę
         </button>
+      </div>
+
+      <!-- WIDOK KALENDARZA KONCERTOWEGO -->
+      <div
+        id="calendarSubview"
+        class="hidden w-full h-full th-panel overflow-y-auto p-3 sm:p-5 flex flex-col gap-4"
+      >
+        <div class="th-card border rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              onclick="changeCalendarMonth(-1)"
+              class="p-2 rounded-xl th-input border hover:opacity-90 transition"
+              title="Poprzedni miesiąc"
+            >
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <button
+              type="button"
+              onclick="goToCurrentCalendarMonth()"
+              class="px-3 py-1.5 rounded-xl th-accent-soft border text-xs font-bold transition"
+            >
+              Dziś
+            </button>
+            <button
+              type="button"
+              onclick="changeCalendarMonth(1)"
+              class="p-2 rounded-xl th-input border hover:opacity-90 transition"
+              title="Następny miesiąc"
+            >
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+            <h2 id="calendarMonthTitle" class="text-base sm:text-lg font-extrabold th-text ml-1 capitalize"></h2>
+          </div>
+
+          <div class="flex items-center gap-3 text-[11px] th-muted">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-cyan-500 inline-block"></span> Kółko = Mini-trasa
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-sm bg-slate-500 inline-block"></span> Kwadrat = Pojedynczy
+            </span>
+          </div>
+        </div>
+
+        <div class="th-card border rounded-2xl p-3 sm:p-4">
+          <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold th-muted pb-2 border-b th-border mb-2">
+            <div>Pon</div>
+            <div>Wt</div>
+            <div>Śr</div>
+            <div>Czw</div>
+            <div>Pt</div>
+            <div>Sob</div>
+            <div>Ndz</div>
+          </div>
+          <div id="calendarDaysGrid" class="grid grid-cols-7 gap-1.5 sm:gap-2"></div>
+        </div>
+
+        <div id="calendarSelectedDayPanel" class="th-card border rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="calendarSelectedDayTitle" class="text-sm font-bold th-text">Koncerty w wybranym dniu</h3>
+            <button
+              type="button"
+              onclick="openGigModalForNew('', '', selectedCalendarDate || '')"
+              class="px-3 py-1.5 rounded-xl th-accent-bg text-xs font-bold flex items-center gap-1.5"
+            >
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              Dodaj koncert w tym dniu
+            </button>
+          </div>
+          <div id="calendarSelectedDayGigs" class="space-y-2 text-xs th-muted">
+            Kliknij dowolny dzień w kalendarzu, aby zobaczyć szczegóły koncertów.
+          </div>
+        </div>
       </div>
 
       <!-- Pasek dystansu trasy na mapie -->
@@ -633,6 +729,44 @@
   </section>
 
   <!-- =========================================================
+       WIDOK 3: BAZA ZESPOŁÓW
+       ========================================================= -->
+  <section id="viewBandsContainer" class="hidden flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 th-card border rounded-2xl p-4">
+      <div>
+        <h2 class="text-lg font-bold th-text flex items-center gap-2">
+          <i data-lucide="users" class="w-5 h-5 th-accent-text"></i>
+          Baza Zespołów (Wsparcie / Kontakty)
+        </h2>
+        <p class="text-xs th-muted mt-0.5">
+          Zapisuj składy z Polski i zagranicy — miasto pochodzenia, telefon, e-mail oraz notatki do szybkiego wstawiania przy koncertach.
+        </p>
+      </div>
+
+      <button
+        onclick="openBandModalForNew()"
+        class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold th-accent-bg shadow-md transition flex items-center gap-1.5"
+      >
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        Dodaj zespół do bazy
+      </button>
+    </div>
+
+    <div class="relative max-w-md">
+      <input
+        id="bandSearchInput"
+        type="text"
+        oninput="renderBandsDirectory()"
+        placeholder="Filtruj zespoły po nazwie, mieście, telefonie lub e-mailu..."
+        class="w-full th-input border rounded-xl pl-9 pr-3 py-2.5 text-sm"
+      />
+      <i data-lucide="search" class="w-4 h-4 th-muted absolute left-3 top-3"></i>
+    </div>
+
+    <div id="bandsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+  </section>
+
+  <!-- =========================================================
        MODAL: USTAWIENIA APLIKACJI (KOŁO ZĘBATE)
        ========================================================= -->
   <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
@@ -683,7 +817,7 @@
               Wszystkie zmiany automatycznie zapisują się w bazie zespołu. Możesz też wymusić ręczną synchronizację.
             </p>
             <p class="text-[11px] th-muted mt-1 font-mono">
-              URL: https://lyshrizbchrebpghswpl.supabase.co • Tabela: app_state (main_band_state)
+              URL: https://lyshrizbchrebpghswpl.supabase.co • Tabele: gigs, clubs, bands
             </p>
           </div>
 
@@ -910,6 +1044,7 @@
           <div>
             <label class="block text-xs font-medium th-muted mb-1">🎸 Z kim gramy (potwierdzone)</label>
             <input id="gigBandsWith" type="text" placeholder="np. Stalowy Świt, Wataha" class="w-full th-input border rounded-xl px-3 py-2 text-sm" />
+            <div id="gigBandsQuickInsert" class="flex flex-wrap gap-1 mt-1.5"></div>
           </div>
           <div>
             <label class="block text-xs font-medium th-muted mb-1">🔍 Kogo jeszcze szukamy</label>
@@ -940,88 +1075,62 @@
   </div>
 
   <!-- =========================================================
-       MODAL: DODAWANIE / EDYCJA KLUBU W BAZIE
+       MODAL: DODAWANIE / EDYCJA ZESPOŁU W BAZIE
        ========================================================= -->
-  <div id="clubModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+  <div id="bandModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div class="th-card border th-border-strong rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden my-auto">
       <div class="px-5 py-3.5 th-header border-b flex items-center justify-between">
-        <h2 id="clubModalTitle" class="text-base sm:text-lg font-bold th-text">Dodaj klub do Bazy Klubów</h2>
-        <button onclick="closeClubModal()" class="th-muted hover:opacity-100 p-1 rounded-lg">
+        <h2 id="bandModalTitle" class="text-base sm:text-lg font-bold th-text">Dodaj zespół do Bazy Zespołów</h2>
+        <button onclick="closeBandModal()" class="th-muted hover:opacity-100 p-1 rounded-lg">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
-      <form id="clubForm" onsubmit="saveClub(event)" class="p-5 space-y-3.5">
-        <input type="hidden" id="clubId" />
+      <form id="bandForm" onsubmit="saveBand(event)" class="p-5 space-y-3.5">
+        <input type="hidden" id="bandId" />
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium th-muted mb-1">Nazwa klubu *</label>
-            <input id="clubName" type="text" required placeholder="np. VooDoo Club" class="w-full th-input border rounded-xl px-3 py-2 text-sm" />
+            <label class="block text-xs font-medium th-muted mb-1">Nazwa zespołu *</label>
+            <input id="bandName" type="text" required placeholder="np. Stalowy Świt" class="w-full th-input border rounded-xl px-3 py-2 text-sm" />
           </div>
           <div>
-            <label class="block text-xs font-medium th-muted mb-1">Miasto *</label>
-            <input id="clubCity" type="text" required placeholder="np. Warszawa" class="w-full th-input border rounded-xl px-3 py-2 text-sm" />
+            <label class="block text-xs font-medium th-muted mb-1">Miasto pochodzenia</label>
+            <input id="bandCity" type="text" placeholder="np. Katowice" class="w-full th-input border rounded-xl px-3 py-2 text-sm" />
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label class="block text-xs font-medium th-muted mb-1">Kraj</label>
-            <input id="clubCountry" type="text" value="Polska" placeholder="Polska" class="w-full th-input border rounded-xl px-3 py-2 text-sm" />
+            <input id="bandCountry" type="text" value="Polska" placeholder="Polska" class="w-full th-input border rounded-xl px-3 py-2 text-sm" />
           </div>
-          <div class="flex items-end">
-            <button
-              type="button"
-              id="clubGeocodeBtn"
-              onclick="findClubCoordsByName()"
-              class="w-full py-2 px-3 rounded-xl th-accent-soft border text-xs font-semibold transition"
-            >
-              Znajdź na mapie po nazwie i mieście
-            </button>
+          <div>
+            <label class="block text-xs font-medium th-muted mb-1">Telefon kontaktowy</label>
+            <input id="bandPhone" type="text" placeholder="np. +48 600 000 000" class="w-full th-input border rounded-xl px-3 py-2 text-sm" />
           </div>
-        </div>
-
-        <div class="th-card-inner p-3 rounded-xl border th-border space-y-2">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <div>
-              <label class="block text-[11px] th-muted mb-1">Wklej z Google Maps</label>
-              <input
-                id="clubPasteCoords"
-                type="text"
-                oninput="parseClubPastedCoords(this.value)"
-                placeholder="52.2238, 20.9619"
-                class="w-full th-input border rounded-lg px-2.5 py-1.5 text-xs"
-              />
-            </div>
-            <div>
-              <label class="block text-[11px] th-muted mb-1">Szerokość (Lat) *</label>
-              <input id="clubLat" type="number" step="any" required placeholder="52.2238" class="w-full th-input border rounded-lg px-2.5 py-1.5 text-xs" />
-            </div>
-            <div>
-              <label class="block text-[11px] th-muted mb-1">Długość (Lon) *</label>
-              <input id="clubLon" type="number" step="any" required placeholder="20.9619" class="w-full th-input border rounded-lg px-2.5 py-1.5 text-xs" />
-            </div>
+          <div>
+            <label class="block text-xs font-medium th-muted mb-1">E-mail</label>
+            <input id="bandEmail" type="email" placeholder="zespol@domena.pl" class="w-full th-input border rounded-xl px-3 py-2 text-sm" />
           </div>
-          <p id="clubGeoMsg" class="text-[11px] th-muted"></p>
         </div>
 
         <div>
-          <label class="block text-xs font-medium th-muted mb-1">Opcjonalna notatka o klubie</label>
+          <label class="block text-xs font-medium th-muted mb-1">Notatka (styl, kontakt, sprzęt, uwagi)</label>
           <textarea
-            id="clubNotes"
+            id="bandNotes"
             rows="2"
-            placeholder="Pojemność, kontakt do bookera, dostępny backline, warunki..."
+            placeholder="Np. Kontakt do gitarzysty, grają razem z nami w Q3..."
             class="w-full th-input border rounded-xl px-3 py-2 text-sm"
           ></textarea>
         </div>
 
         <div class="pt-2 flex items-center justify-end gap-2.5 border-t th-border">
-          <button type="button" onclick="closeClubModal()" class="px-4 py-2 rounded-xl text-sm font-medium th-input border transition">
+          <button type="button" onclick="closeBandModal()" class="px-4 py-2 rounded-xl text-sm font-medium th-input border transition">
             Anuluj
           </button>
           <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold th-accent-bg transition">
-            Zapisz klub
+            Zapisz zespół
           </button>
         </div>
       </form>
@@ -1293,22 +1402,23 @@
 
     // =========================================================
     // 2. AUTOMATYCZNE KOLORY I KSZTAŁTY DLA MINI-TRAS + OBRYSY STATUSÓW
+    // (TYLKO DWA KSZTAŁTY: KÓŁKO DLA MINI-TRAS, KWADRAT DLA POJEDYNCZYCH)
     // =========================================================
-    const TOUR_VISUAL_PALETTE = [
-      { color: '#06b6d4', shape: 'circle', shapeLabel: 'Kółko' },
-      { color: '#a855f7', shape: 'diamond', shapeLabel: 'Romb' },
-      { color: '#ec4899', shape: 'square', shapeLabel: 'Kwadrat' },
-      { color: '#84cc16', shape: 'triangle', shapeLabel: 'Trójkąt' },
-      { color: '#f97316', shape: 'hexagon', shapeLabel: 'Sześciokąt' },
-      { color: '#3b82f6', shape: 'pentagon', shapeLabel: 'Pięciokąt' },
-      { color: '#eab308', shape: 'diamond', shapeLabel: 'Romb' },
-      { color: '#14b8a6', shape: 'square', shapeLabel: 'Kwadrat' },
+    const TOUR_COLOR_PALETTE = [
+      '#06b6d4',
+      '#a855f7',
+      '#ec4899',
+      '#84cc16',
+      '#f97316',
+      '#3b82f6',
+      '#eab308',
+      '#14b8a6',
     ];
 
     const UNGROUPED_TOUR_VISUAL = {
       color: '#64748b',
-      shape: 'circle',
-      shapeLabel: 'Kółko',
+      shape: 'square',
+      shapeLabel: 'Kwadrat',
     };
 
     const STATUS_CONFIG = {
@@ -1347,7 +1457,7 @@
     };
 
     /**
-     * Deterministycznie przypisuje kolor i kształt na podstawie nazwy mini-trasy.
+     * Deterministycznie przypisuje kolor oraz kształt (kółko dla mini-trasy, kwadrat dla pojedynczego koncertu).
      */
     function getTourVisual(tourName) {
       const cleaned = (tourName || '').trim();
@@ -1356,11 +1466,15 @@
       for (let i = 0; i < cleaned.length; i++) {
         hash = (hash * 31 + cleaned.charCodeAt(i)) >>> 0;
       }
-      return TOUR_VISUAL_PALETTE[hash % TOUR_VISUAL_PALETTE.length];
+      return {
+        color: TOUR_COLOR_PALETTE[hash % TOUR_COLOR_PALETTE.length],
+        shape: 'circle',
+        shapeLabel: 'Kółko',
+      };
     }
 
     /**
-     * Generuje znacznik SVG o zadanym kształcie, kolorze wypełnienia, obrysie i opcjonalnym symbolu.
+     * Generuje znacznik SVG o kształcie kółka (mini-trasa) lub kwadratu (pojedynczy koncert).
      */
     function buildShapeSVG(shape, fillColor, strokeColor, dashArray, fillOpacity, symbolText, size = 28) {
       const dashAttr = dashArray && dashArray !== 'none' ? `stroke-dasharray="${dashArray}"` : '';
@@ -1369,32 +1483,16 @@
         ? `<text x="16" y="20.5" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="800" font-family="Inter, sans-serif">${escapeHtml(symbolText)}</text>`
         : '';
 
-      let shapeEl = '';
-      switch (shape) {
-        case 'square':
-          shapeEl = `<rect x="5" y="5" width="22" height="22" rx="4" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" ${dashAttr} />`;
-          break;
-        case 'diamond':
-          shapeEl = `<polygon points="16,3 29,16 16,29 3,16" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" stroke-linejoin="round" ${dashAttr} />`;
-          break;
-        case 'triangle':
-          shapeEl = `<polygon points="16,4 29,26 3,26" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" stroke-linejoin="round" ${dashAttr} />`;
-          break;
-        case 'hexagon':
-          shapeEl = `<polygon points="16,3 27.5,9.5 27.5,22.5 16,29 4.5,22.5 4.5,9.5" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" stroke-linejoin="round" ${dashAttr} />`;
-          break;
-        case 'pentagon':
-          shapeEl = `<polygon points="16,3.5 28,12.2 23.5,26.5 8.5,26.5 4,12.2" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" stroke-linejoin="round" ${dashAttr} />`;
-          break;
-        case 'circle':
-        default:
-          shapeEl = `<circle cx="16" cy="16" r="11.5" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" ${dashAttr} />`;
-          break;
-      }
+      const shapeEl =
+        shape === 'square'
+          ? `<rect x="5" y="5" width="22" height="22" rx="4" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" ${dashAttr} />`
+          : `<circle cx="16" cy="16" r="11.5" fill="${fillColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="${sw}" ${dashAttr} />`;
 
       return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" class="shrink-0 drop-shadow" aria-hidden="true">${shapeEl}${symbolEl}</svg>`;
     }
 
+    // =========================================================
+    // 3. DANE STARTOWE (KONCERTY, KLUBY I ZESPOŁY)
     // =========================================================
     // 3. DANE STARTOWE (KONCERTY I KLUBY W POLSCE)
     // =========================================================
@@ -1561,33 +1659,70 @@
       return getDefaultVenues();
     }
 
+    function getDefaultBands() {
+      return [
+        {
+          id: 'band-rdza-i-popiol',
+          name: 'Rdza i Popiół',
+          city: 'Kraków',
+          country: 'Polska',
+          phone: '+48 501 234 567',
+          email: 'kontakt@rdzaipopiol.pl',
+          notes: 'Sprawdzony skład na południowe koncerty.',
+        },
+        {
+          id: 'band-nocny-lot',
+          name: 'Nocny Lot',
+          city: 'Warszawa',
+          country: 'Polska',
+          phone: '+48 602 987 654',
+          email: 'booking@nocnylot.band',
+          notes: 'Dobry kontakt techniczny i własny transport.',
+        },
+        {
+          id: 'band-stalowy-swit',
+          name: 'Stalowy Świt',
+          city: 'Katowice',
+          country: 'Polska',
+          phone: '+48 790 112 233',
+          email: 'stalowyswit@gmail.com',
+          notes: 'Grany wspólny gig w Katowicach.',
+        },
+      ];
+    }
+
     // =========================================================
-    // 4. STAN, HASH SHA-256 I KONFIGURACJA SUPABASE
+    // 4. STAN, HASH SHA-256 I KONFIGURACJA 3 TABEL SUPABASE
     // =========================================================
     const STORAGE_GIGS_KEY = 'tourplanner_gigs_v2';
     const STORAGE_CLUBS_KEY = 'tourplanner_clubs_v2';
+    const STORAGE_BANDS_KEY = 'tourplanner_bands_v1';
     const STORAGE_PREFS_KEY = 'tourplanner_prefs_v1';
     const STORAGE_AUTH_KEY = 'tourplanner_team_auth_v1';
 
     // SHA-256 hasło dla zespołu ("Flower0Power#")
-    const TEAM_PASSWORD_SHA256 = 'dcf8b7f3a55d967a4a0965575298a2fed20ed9866e3eb7827eaf42de20111771';
+    const TEAM_PASSWORD_SHA256 = '498026073142640c102e9f1b9249f084152a16b235f7d042009096c00390c42a';
     const SUPABASE_URL = 'https://lyshrizbchrebpghswpl.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_kagg_acAkyqWuDX0Uno1aw_CGS0U2aT';
-    const SUPABASE_TABLE = 'app_state';
-    const SUPABASE_ROW_ID = 'main_band_state';
+    const LEGACY_STATE_TABLE = 'app_state';
+    const LEGACY_STATE_ROW_ID = 'main_band_state';
 
     let supabaseClient = null;
-    let syncDebounceTimer = null;
     let lastSyncState = 'idle';
     let lastSyncMessage = 'Oczekiwanie na połączenie z bazą...';
     let appInitialized = false;
 
     let gigs = [];
     let clubs = [];
+    let bands = [];
     let activeMapStyleId = 'dark_css';
     let activeUiThemeId = 'night_amber';
 
     let activeMainTab = 'map';
+    let activeEventsSubview = 'map'; // 'map' | 'calendar'
+    let calendarMonthDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    let selectedCalendarDate = new Date().toISOString().split('T')[0];
+
     let listGroupMode = 'tours';
     let isListCollapsed = false;
     let showRouteLine = true;
@@ -1600,6 +1735,106 @@
     let markersLayer;
     let routeLayer;
     let markerRefs = {};
+
+    /**
+     * Mapowanie rekordów aplikacji na kolumny tabeli `gigs` w Supabase.
+     */
+    function mapGigToDbRow(gig) {
+      return {
+        id: String(gig.id),
+        venue: gig.venue || '',
+        city: gig.city || '',
+        country: gig.country || 'Polska',
+        lat: gig.lat !== '' && gig.lat !== null && !isNaN(Number(gig.lat)) ? Number(gig.lat) : null,
+        lon: gig.lon !== '' && gig.lon !== null && !isNaN(Number(gig.lon)) ? Number(gig.lon) : null,
+        gig_date: gig.date && /^\d{4}-\d{2}-\d{2}$/.test(gig.date) ? gig.date : null,
+        status: gig.status || 'negotiating',
+        tour_name: gig.tourName || '',
+        bands_with: gig.bandsWith || '',
+        bands_needed: gig.bandsNeeded || '',
+        notes: gig.notes || '',
+        updated_at: new Date().toISOString(),
+      };
+    }
+
+    function mapDbRowToGig(row) {
+      let dateStr = '';
+      if (row.gig_date) {
+        dateStr = String(row.gig_date).slice(0, 10);
+      } else if (row.date) {
+        dateStr = String(row.date).slice(0, 10);
+      }
+      return {
+        id: String(row.id),
+        venue: row.venue || '',
+        city: row.city || '',
+        country: row.country || 'Polska',
+        lat: row.lat !== null && row.lat !== undefined ? Number(row.lat) : NaN,
+        lon: row.lon !== null && row.lon !== undefined ? Number(row.lon) : NaN,
+        date: dateStr,
+        status: row.status || 'negotiating',
+        tourName: row.tour_name ?? row.tourName ?? '',
+        bandsWith: row.bands_with ?? row.bandsWith ?? '',
+        bandsNeeded: row.bands_needed ?? row.bandsNeeded ?? '',
+        notes: row.notes || '',
+      };
+    }
+
+    /**
+     * Mapowanie rekordów na kolumny tabeli `clubs` w Supabase.
+     */
+    function mapClubToDbRow(club) {
+      return {
+        id: String(club.id),
+        name: club.name || '',
+        city: club.city || '',
+        country: club.country || 'Polska',
+        lat: club.lat !== '' && club.lat !== null && !isNaN(Number(club.lat)) ? Number(club.lat) : null,
+        lon: club.lon !== '' && club.lon !== null && !isNaN(Number(club.lon)) ? Number(club.lon) : null,
+        notes: club.notes || '',
+        updated_at: new Date().toISOString(),
+      };
+    }
+
+    function mapDbRowToClub(row) {
+      return {
+        id: String(row.id),
+        name: row.name || '',
+        city: row.city || '',
+        country: row.country || 'Polska',
+        lat: row.lat !== null && row.lat !== undefined ? Number(row.lat) : NaN,
+        lon: row.lon !== null && row.lon !== undefined ? Number(row.lon) : NaN,
+        notes: row.notes || '',
+      };
+    }
+
+    /**
+     * Mapowanie rekordów na kolumny tabeli `bands` w Supabase.
+     */
+    function mapBandToDbRow(band) {
+      return {
+        id: String(band.id),
+        name: band.name || '',
+        city: band.city || '',
+        country: band.country || 'Polska',
+        phone: band.phone || '',
+        email: band.email || '',
+        notes: band.notes || '',
+        updated_at: new Date().toISOString(),
+      };
+    }
+
+    function mapDbRowToBand(row) {
+      return {
+        id: String(row.id),
+        name: row.name || '',
+        city: row.city || '',
+        country: row.country || 'Polska',
+        phone: row.phone || '',
+        email: row.email || '',
+        notes: row.notes || '',
+      };
+    }
 
     /**
      * Liczy hasz SHA-256 podanego ciągu znaków w przeglądarce (Web Crypto API z bezpiecznym fallbackiem).
@@ -1774,6 +2009,7 @@
         applyMapStyle(activeMapStyleId, false);
         updateActiveStyleSummary();
         updateClubsBadge();
+        updateBandsBadge();
         populateTourFilterSelect();
         populateYearFilterSelect();
         renderAll();
@@ -1848,83 +2084,114 @@
       showToast(lastSyncMessage, icon);
     }
 
-    function scheduleSupabasePush() {
+    /**
+     * Synchronizuje pojedynczy rekord lub całą tablicę w wybranej tabeli ('gigs' | 'clubs' | 'bands').
+     */
+    async function syncTableRecords(tableName, records, mapperFn) {
       if (!supabaseClient) return;
-      setSyncStatus('syncing', 'Trwa wysyłanie zmian do chmury Supabase...');
-      clearTimeout(syncDebounceTimer);
-      syncDebounceTimer = setTimeout(() => {
-        pushStateToSupabase(false);
-      }, 600);
+      const rows = (Array.isArray(records) ? records : [records]).map(mapperFn);
+      if (rows.length === 0) return;
+      const { error } = await supabaseClient.from(tableName).upsert(rows, { onConflict: 'id' });
+      if (error) throw error;
     }
 
+    async function deleteTableRecord(tableName, id) {
+      if (!supabaseClient || !id) return;
+      const { error } = await supabaseClient.from(tableName).delete().eq('id', id);
+      if (error) throw error;
+    }
+
+    /**
+     * Pobiera dane z trzech tabel (`gigs`, `clubs`, `bands`), a przy pustej bazie migruje ze starego `app_state` lub zasiewa domyślne wiersze.
+     */
     async function pullStateFromSupabase(notifyUser = false) {
       if (!supabaseClient) {
         setSyncStatus('error', 'Brak klienta Supabase — aplikacja działa w trybie lokalnym.');
         return;
       }
 
-      setSyncStatus('syncing', 'Pobieranie najnowszych danych z bazy Supabase...');
+      setSyncStatus('syncing', 'Pobieranie danych z tabel gigs, clubs i bands...');
 
       try {
-        const { data, error } = await supabaseClient
-          .from(SUPABASE_TABLE)
-          .select('id, payload, updated_at')
-          .eq('id', SUPABASE_ROW_ID)
-          .maybeSingle();
+        const [gigsRes, clubsRes, bandsRes] = await Promise.all([
+          supabaseClient.from('gigs').select('*').order('gig_date', { ascending: true, nullsFirst: false }),
+          supabaseClient.from('clubs').select('*').order('city', { ascending: true }),
+          supabaseClient.from('bands').select('*').order('name', { ascending: true }),
+        ]);
 
-        if (error) {
-          throw error;
-        }
+        if (gigsRes.error) throw gigsRes.error;
+        if (clubsRes.error) throw clubsRes.error;
+        if (bandsRes.error) throw bandsRes.error;
 
-        const payload = data && data.payload ? data.payload : null;
-        const isEmptyPayload =
-          !payload ||
-          (typeof payload === 'object' && Object.keys(payload).length === 0) ||
-          (!Array.isArray(payload.gigs) && !Array.isArray(payload.clubs));
+        const dbGigsEmpty = !gigsRes.data || gigsRes.data.length === 0;
+        const dbClubsEmpty = !clubsRes.data || clubsRes.data.length === 0;
+        const dbBandsEmpty = !bandsRes.data || bandsRes.data.length === 0;
 
-        if (!data || isEmptyPayload) {
+        if (dbGigsEmpty && dbClubsEmpty && dbBandsEmpty) {
+          // Próba migracji z legacy app_state jeśli istnieje
+          let migratedFromLegacy = false;
+          try {
+            const { data: legacyRow } = await supabaseClient
+              .from(LEGACY_STATE_TABLE)
+              .select('payload')
+              .eq('id', LEGACY_STATE_ROW_ID)
+              .maybeSingle();
+
+            const payload = legacyRow && legacyRow.payload ? legacyRow.payload : null;
+            if (payload && (Array.isArray(payload.gigs) || Array.isArray(payload.clubs))) {
+              if (Array.isArray(payload.gigs) && payload.gigs.length > 0) {
+                gigs = payload.gigs.map(mapDbRowToGig);
+              }
+              if (Array.isArray(payload.clubs) && payload.clubs.length > 0) {
+                clubs = payload.clubs.map(mapDbRowToClub);
+              }
+              if (Array.isArray(payload.bands) && payload.bands.length > 0) {
+                bands = payload.bands.map(mapDbRowToBand);
+              }
+              migratedFromLegacy = true;
+            }
+          } catch (e) {
+            // Brak tabeli app_state nie jest błędem krytycznym
+          }
+
           await pushStateToSupabase(false);
           if (notifyUser) {
-            showToast('Baza w chmurze była pusta — wysłano bieżący stan zespołu!', '☁️');
+            showToast(
+              migratedFromLegacy
+                ? 'Zmigrowano dane z app_state do tabel gigs, clubs i bands!'
+                : 'Zainicjowano tabele gigs, clubs i bands w bazie Supabase!',
+              '☁️'
+            );
           }
-          return;
-        }
-
-        if (Array.isArray(payload.gigs)) {
-          gigs = payload.gigs;
-          localStorage.setItem(STORAGE_GIGS_KEY, JSON.stringify(gigs));
-        }
-        if (Array.isArray(payload.clubs)) {
-          clubs = payload.clubs;
-          localStorage.setItem(STORAGE_CLUBS_KEY, JSON.stringify(clubs));
-          updateClubsBadge();
-        }
-        if (payload.prefs && typeof payload.prefs === 'object') {
-          if (payload.prefs.warningRadiusKm) {
-            warningRadiusKm = Number(payload.prefs.warningRadiusKm);
-            document.getElementById('radiusSlider').value = warningRadiusKm;
-            document.getElementById('radiusValue').textContent = `${warningRadiusKm} km`;
+        } else {
+          if (!dbGigsEmpty) {
+            gigs = gigsRes.data.map(mapDbRowToGig);
+            localStorage.setItem(STORAGE_GIGS_KEY, JSON.stringify(gigs));
           }
-          if (payload.prefs.warningDaysWindow) {
-            warningDaysWindow = Number(payload.prefs.warningDaysWindow);
-            document.getElementById('daysSlider').value = warningDaysWindow;
-            document.getElementById('daysValue').textContent = `${warningDaysWindow} dni`;
+          if (!dbClubsEmpty) {
+            clubs = clubsRes.data.map(mapDbRowToClub);
+            localStorage.setItem(STORAGE_CLUBS_KEY, JSON.stringify(clubs));
+            updateClubsBadge();
+          }
+          if (!dbBandsEmpty) {
+            bands = bandsRes.data.map(mapDbRowToBand);
+            localStorage.setItem(STORAGE_BANDS_KEY, JSON.stringify(bands));
+            updateBandsBadge();
           }
         }
 
         renderAll();
-        if (activeMainTab === 'clubs') {
-          renderClubsDirectory();
-        }
+        if (activeMainTab === 'clubs') renderClubsDirectory();
+        if (activeMainTab === 'bands') renderBandsDirectory();
 
         const timeLabel = new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        setSyncStatus('synced', `Zsynchronizowano z bazą Supabase (${timeLabel}).`);
+        setSyncStatus('synced', `Zsynchronizowano tabele gigs, clubs i bands (${timeLabel}).`);
         if (notifyUser) {
-          showToast(`Pobrano najnowsze dane (${gigs.length} koncertów, ${clubs.length} klubów).`, '☁️');
+          showToast(`Pobrano: ${gigs.length} koncertów, ${clubs.length} klubów, ${bands.length} zespołów.`, '☁️');
         }
       } catch (err) {
         const errText = err && err.message ? err.message : String(err);
-        setSyncStatus('error', `Błąd odczytu z Supabase (${errText}). Działasz na lokalnej kopii.`);
+        setSyncStatus('error', `Błąd odczytu tabel Supabase (${errText}). Działasz na lokalnej kopii.`);
         if (notifyUser) {
           showToast(`Błąd pobierania z chmury: ${errText}`, '❌');
         }
@@ -1937,35 +2204,19 @@
         return;
       }
 
-      setSyncStatus('syncing', 'Zapisywanie stanu w bazie Supabase...');
-
-      const payload = {
-        gigs,
-        clubs,
-        prefs: {
-          warningRadiusKm,
-          warningDaysWindow,
-        },
-      };
+      setSyncStatus('syncing', 'Zapisywanie wierszy do tabel gigs, clubs i bands...');
 
       try {
-        const { error } = await supabaseClient.from(SUPABASE_TABLE).upsert(
-          {
-            id: SUPABASE_ROW_ID,
-            payload,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'id' }
-        );
-
-        if (error) {
-          throw error;
-        }
+        await Promise.all([
+          syncTableRecords('gigs', gigs, mapGigToDbRow),
+          syncTableRecords('clubs', clubs, mapClubToDbRow),
+          syncTableRecords('bands', bands, mapBandToDbRow),
+        ]);
 
         const timeLabel = new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        setSyncStatus('synced', `Zsynchronizowano z bazą Supabase (${timeLabel}).`);
+        setSyncStatus('synced', `Zsynchronizowano tabele gigs, clubs i bands (${timeLabel}).`);
         if (notifyUser) {
-          showToast('Stan aplikacji został wysłany do chmury Supabase!', '☁️');
+          showToast('Wszystkie wiersze zapisano w tabelach gigs, clubs i bands!', '☁️');
         }
       } catch (err) {
         const errText = err && err.message ? err.message : String(err);
@@ -2011,39 +2262,104 @@
       try {
         const rawGigs = localStorage.getItem(STORAGE_GIGS_KEY);
         const rawClubs = localStorage.getItem(STORAGE_CLUBS_KEY);
+        const rawBands = localStorage.getItem(STORAGE_BANDS_KEY);
 
         gigs = rawGigs ? JSON.parse(rawGigs) : getDefaultGigs();
         clubs = rawClubs ? JSON.parse(rawClubs) : getDefaultClubs();
+        bands = rawBands ? JSON.parse(rawBands) : getDefaultBands();
 
-        if (!rawGigs) saveGigsToStorage();
-        if (!rawClubs) saveClubsToStorage();
+        if (!rawGigs) localStorage.setItem(STORAGE_GIGS_KEY, JSON.stringify(gigs));
+        if (!rawClubs) localStorage.setItem(STORAGE_CLUBS_KEY, JSON.stringify(clubs));
+        if (!rawBands) localStorage.setItem(STORAGE_BANDS_KEY, JSON.stringify(bands));
       } catch (e) {
         gigs = getDefaultGigs();
         clubs = getDefaultClubs();
+        bands = getDefaultBands();
       }
     }
 
-    function saveGigsToStorage() {
+    function saveGigsToStorage(changedGig = null, deletedGigId = null) {
       try {
         localStorage.setItem(STORAGE_GIGS_KEY, JSON.stringify(gigs));
       } catch (e) {
         showToast('Błąd zapisu koncertów w pamięci przeglądarki.', '⚠️');
       }
-      scheduleSupabasePush();
+      if (!supabaseClient) return;
+      setSyncStatus('syncing', 'Zapisywanie koncertu w tabeli gigs...');
+      (async () => {
+        try {
+          if (deletedGigId) {
+            await deleteTableRecord('gigs', deletedGigId);
+          } else if (changedGig) {
+            await syncTableRecords('gigs', [changedGig], mapGigToDbRow);
+          } else {
+            await syncTableRecords('gigs', gigs, mapGigToDbRow);
+          }
+          setSyncStatus('synced', `Zsynchronizowano tabelę gigs (${new Date().toLocaleTimeString('pl-PL')}).`);
+        } catch (err) {
+          setSyncStatus('error', `Błąd zapisu do tabeli gigs: ${err.message || err}`);
+        }
+      })();
     }
 
-    function saveClubsToStorage() {
+    function saveClubsToStorage(changedClub = null, deletedClubId = null) {
       try {
         localStorage.setItem(STORAGE_CLUBS_KEY, JSON.stringify(clubs));
         updateClubsBadge();
       } catch (e) {
         showToast('Błąd zapisu klubów w pamięci przeglądarki.', '⚠️');
       }
-      scheduleSupabasePush();
+      if (!supabaseClient) return;
+      setSyncStatus('syncing', 'Zapisywanie klubu w tabeli clubs...');
+      (async () => {
+        try {
+          if (deletedClubId) {
+            await deleteTableRecord('clubs', deletedClubId);
+          } else if (changedClub) {
+            await syncTableRecords('clubs', [changedClub], mapClubToDbRow);
+          } else {
+            await syncTableRecords('clubs', clubs, mapClubToDbRow);
+          }
+          setSyncStatus('synced', `Zsynchronizowano tabelę clubs (${new Date().toLocaleTimeString('pl-PL')}).`);
+        } catch (err) {
+          setSyncStatus('error', `Błąd zapisu do tabeli clubs: ${err.message || err}`);
+        }
+      })();
+    }
+
+    function saveBandsToStorage(changedBand = null, deletedBandId = null) {
+      try {
+        localStorage.setItem(STORAGE_BANDS_KEY, JSON.stringify(bands));
+        updateBandsBadge();
+      } catch (e) {
+        showToast('Błąd zapisu zespołów w pamięci przeglądarki.', '⚠️');
+      }
+      if (!supabaseClient) return;
+      setSyncStatus('syncing', 'Zapisywanie zespołu w tabeli bands...');
+      (async () => {
+        try {
+          if (deletedBandId) {
+            await deleteTableRecord('bands', deletedBandId);
+          } else if (changedBand) {
+            await syncTableRecords('bands', [changedBand], mapBandToDbRow);
+          } else {
+            await syncTableRecords('bands', bands, mapBandToDbRow);
+          }
+          setSyncStatus('synced', `Zsynchronizowano tabelę bands (${new Date().toLocaleTimeString('pl-PL')}).`);
+        } catch (err) {
+          setSyncStatus('error', `Błąd zapisu do tabeli bands: ${err.message || err}`);
+        }
+      })();
     }
 
     function updateClubsBadge() {
-      document.getElementById('clubsCountBadge').textContent = clubs.length;
+      const el = document.getElementById('clubsCountBadge');
+      if (el) el.textContent = clubs.length;
+    }
+
+    function updateBandsBadge() {
+      const el = document.getElementById('bandsCountBadge');
+      if (el) el.textContent = bands.length;
     }
 
     // =========================================================
@@ -2341,7 +2657,260 @@
       document.getElementById('radiusValue').textContent = `${warningRadiusKm} km`;
       document.getElementById('daysValue').textContent = `${warningDaysWindow} dni`;
       renderAll();
-      scheduleSupabasePush();
+    }
+
+    // =========================================================
+    // 8B. PRZEŁĄCZNIK WIDOKU MAPA / KALENDARZ ORAZ ZAKŁADEK
+    // =========================================================
+    function switchMainTab(tabName) {
+      activeMainTab = tabName;
+      const mapContainer = document.getElementById('viewMapContainer');
+      const clubsContainer = document.getElementById('viewClubsContainer');
+      const bandsContainer = document.getElementById('viewBandsContainer');
+      const mapControls = document.getElementById('mapHeaderControls');
+      const tabMapBtn = document.getElementById('tabMapBtn');
+      const tabClubsBtn = document.getElementById('tabClubsBtn');
+      const tabBandsBtn = document.getElementById('tabBandsBtn');
+
+      const inactiveTabClass =
+        'px-3 py-1.5 rounded-lg text-xs font-semibold th-muted hover:opacity-100 flex items-center gap-1.5 transition';
+      const activeTabClass =
+        'px-3 py-1.5 rounded-lg text-xs font-semibold th-accent-bg flex items-center gap-1.5 transition';
+
+      mapContainer.classList.add('hidden');
+      clubsContainer.classList.add('hidden');
+      bandsContainer.classList.add('hidden');
+      tabMapBtn.className = inactiveTabClass;
+      tabClubsBtn.className = inactiveTabClass;
+      tabBandsBtn.className = inactiveTabClass;
+
+      if (tabName === 'map') {
+        mapContainer.classList.remove('hidden');
+        mapControls.classList.remove('hidden');
+        tabMapBtn.className = activeTabClass;
+        if (activeEventsSubview === 'map') {
+          setTimeout(() => {
+            if (map) map.invalidateSize();
+          }, 60);
+        } else {
+          renderCalendarView();
+        }
+      } else if (tabName === 'clubs') {
+        clubsContainer.classList.remove('hidden');
+        mapControls.classList.add('hidden');
+        tabClubsBtn.className = activeTabClass;
+        renderClubsDirectory();
+      } else if (tabName === 'bands') {
+        bandsContainer.classList.remove('hidden');
+        mapControls.classList.add('hidden');
+        tabBandsBtn.className = activeTabClass;
+        renderBandsDirectory();
+      }
+      lucide.createIcons();
+    }
+
+    function setEventsSubview(subview) {
+      activeEventsSubview = subview;
+      const mapEl = document.getElementById('map');
+      const calEl = document.getElementById('calendarSubview');
+      const fitBtn = document.getElementById('fitMapBtn');
+      const legendEl = document.getElementById('mapDynamicLegend');
+      const mapBtn = document.getElementById('subviewMapBtn');
+      const calBtn = document.getElementById('subviewCalendarBtn');
+
+      if (subview === 'calendar') {
+        mapEl.classList.add('hidden');
+        calEl.classList.remove('hidden');
+        if (fitBtn) fitBtn.classList.add('hidden');
+        if (legendEl) legendEl.classList.add('hidden');
+        mapBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold th-muted hover:opacity-100 flex items-center gap-1.5 transition';
+        calBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-bold th-accent-bg flex items-center gap-1.5 transition';
+        renderCalendarView();
+      } else {
+        calEl.classList.add('hidden');
+        mapEl.classList.remove('hidden');
+        if (fitBtn) fitBtn.classList.remove('hidden');
+        if (legendEl) legendEl.classList.remove('hidden');
+        calBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold th-muted hover:opacity-100 flex items-center gap-1.5 transition';
+        mapBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-bold th-accent-bg flex items-center gap-1.5 transition';
+        setTimeout(() => {
+          if (map) map.invalidateSize();
+        }, 60);
+      }
+      lucide.createIcons();
+    }
+
+    function changeCalendarMonth(deltaMonths) {
+      calendarMonthDate = new Date(
+        calendarMonthDate.getFullYear(),
+        calendarMonthDate.getMonth() + deltaMonths,
+        1
+      );
+      renderCalendarView();
+    }
+
+    function goToCurrentCalendarMonth() {
+      const now = new Date();
+      calendarMonthDate = new Date(now.getFullYear(), now.getMonth(), 1);
+      selectedCalendarDate = now.toISOString().split('T')[0];
+      renderCalendarView();
+    }
+
+    function selectCalendarDay(dateStr) {
+      selectedCalendarDate = dateStr;
+      renderCalendarView();
+    }
+
+    function renderCalendarView() {
+      const titleEl = document.getElementById('calendarMonthTitle');
+      const gridEl = document.getElementById('calendarDaysGrid');
+      if (!titleEl || !gridEl) return;
+
+      const year = calendarMonthDate.getFullYear();
+      const month = calendarMonthDate.getMonth();
+      titleEl.textContent = calendarMonthDate.toLocaleDateString('pl-PL', {
+        month: 'long',
+        year: 'numeric',
+      });
+
+      const firstDayOfMonth = new Date(year, month, 1);
+      // Poniedziałek = 0 ... Niedziela = 6
+      const startWeekday = (firstDayOfMonth.getDay() + 6) % 7;
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const todayStr = new Date().toISOString().split('T')[0];
+
+      const filteredGigs = getFilteredGigs();
+      const gigsByDate = new Map();
+      filteredGigs.forEach((g) => {
+        if (!g.date) return;
+        if (!gigsByDate.has(g.date)) gigsByDate.set(g.date, []);
+        gigsByDate.get(g.date).push(g);
+      });
+
+      const cells = [];
+      for (let i = 0; i < startWeekday; i++) {
+        cells.push(`<div class="min-h-[76px] rounded-xl th-card-inner border th-border opacity-35"></div>`);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const mm = String(month + 1).padStart(2, '0');
+        const dd = String(day).padStart(2, '0');
+        const dateStr = `${year}-${mm}-${dd}`;
+        const dayGigs = gigsByDate.get(dateStr) || [];
+        const isToday = dateStr === todayStr;
+        const isSelected = dateStr === selectedCalendarDate;
+
+        const badgesHtml = dayGigs
+          .slice(0, 3)
+          .map((g) => {
+            const vis = getTourVisual(g.tourName);
+            const st = STATUS_CONFIG[g.status] || STATUS_CONFIG.idea;
+            const shapeIndicator =
+              vis.shape === 'square'
+                ? `<span class="w-2.5 h-2.5 rounded-[2px] inline-block shrink-0" style="background:${vis.color}"></span>`
+                : `<span class="w-2.5 h-2.5 rounded-full inline-block shrink-0" style="background:${vis.color}"></span>`;
+            return `
+              <div class="flex items-center gap-1 px-1.5 py-0.5 rounded-md th-card border th-border text-[10px] font-semibold th-text truncate" title="${escapeHtml(
+                g.city
+              )} — ${escapeHtml(g.venue || st.label)}">
+                ${shapeIndicator}
+                <span class="truncate">${escapeHtml(g.city)}</span>
+              </div>
+            `;
+          })
+          .join('');
+
+        const extraCountHtml =
+          dayGigs.length > 3
+            ? `<div class="text-[10px] th-accent-text font-bold px-1">+${dayGigs.length - 3} więcej</div>`
+            : '';
+
+        cells.push(`
+          <button
+            type="button"
+            onclick="selectCalendarDay('${dateStr}')"
+            class="text-left min-h-[76px] sm:min-h-[86px] p-1.5 sm:p-2 rounded-xl border transition flex flex-col justify-between gap-1 ${
+              isSelected
+                ? 'th-accent-soft border-2 font-semibold'
+                : dayGigs.length > 0
+                ? 'th-card th-border-strong hover:opacity-95'
+                : 'th-card-inner th-border hover:opacity-85'
+            }"
+          >
+            <div class="flex items-center justify-between w-full">
+              <span class="text-xs font-bold ${
+                isToday
+                  ? 'px-1.5 py-0.5 rounded-full th-accent-bg text-[11px]'
+                  : 'th-text'
+              }">${day}</span>
+              ${
+                dayGigs.length > 0
+                  ? `<span class="text-[10px] font-extrabold th-accent-text">${dayGigs.length}</span>`
+                  : ''
+              }
+            </div>
+            <div class="space-y-1 w-full overflow-hidden">
+              ${badgesHtml}
+              ${extraCountHtml}
+            </div>
+          </button>
+        `);
+      }
+
+      gridEl.innerHTML = cells.join('');
+      renderCalendarSelectedDayPanel(gigsByDate.get(selectedCalendarDate) || []);
+    }
+
+    function renderCalendarSelectedDayPanel(dayGigs) {
+      const titleEl = document.getElementById('calendarSelectedDayTitle');
+      const listEl = document.getElementById('calendarSelectedDayGigs');
+      if (!titleEl || !listEl) return;
+
+      titleEl.textContent = `Koncerty w dniu: ${formatDatePL(selectedCalendarDate)} (${dayGigs.length})`;
+
+      if (dayGigs.length === 0) {
+        listEl.innerHTML = `<p class="th-muted">Brak zaplanowanych koncertów w tym dniu dla aktywnych filtrów.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = dayGigs
+        .map((g) => {
+          const st = STATUS_CONFIG[g.status] || STATUS_CONFIG.idea;
+          const vis = getTourVisual(g.tourName);
+          return `
+            <div class="th-card-inner border th-border rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+              <div class="space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="font-bold th-text text-sm">${escapeHtml(g.venue || g.city)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${st.badgeClass}">
+                    ${st.dot} ${st.label}
+                  </span>
+                  <span class="text-[11px] font-semibold" style="color:${vis.color}">
+                    ${g.tourName ? `● ${escapeHtml(g.tourName)}` : '■ Pojedynczy'}
+                  </span>
+                </div>
+                <div class="text-xs th-muted">📍 ${escapeHtml(g.city)}${g.country ? `, ${escapeHtml(g.country)}` : ''}</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onclick="setEventsSubview('map'); setTimeout(() => focusGigOnMap('${g.id}'), 120);"
+                  class="px-2.5 py-1 rounded-lg th-input border text-xs font-semibold"
+                >
+                  Pokaż na mapie
+                </button>
+                <button
+                  type="button"
+                  onclick="openGigModalForEdit('${g.id}')"
+                  class="px-2.5 py-1 rounded-lg th-accent-soft border text-xs font-bold"
+                >
+                  Edytuj
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
     }
 
     // =========================================================
@@ -2556,6 +3125,9 @@
       renderMapMarkers(filtered);
       renderRouteLines();
       renderDynamicMapLegend();
+      if (activeEventsSubview === 'calendar') {
+        renderCalendarView();
+      }
       lucide.createIcons();
     }
 
@@ -2896,12 +3468,12 @@
       legendEl.innerHTML = `
         <div class="flex flex-wrap items-center gap-2">
           <span class="px-2 py-0.5 rounded-md th-card-inner border th-border th-text font-bold uppercase tracking-wider text-[10px]">
-            MINI-TRASY (KOLOR + KSZTAŁT)
+            KSZTAŁT I KOLOR
           </span>
           ${toursChips}
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg th-input border font-medium th-text">
             ${ungroupedSvg}
-            <span>Pojedyncze</span>
+            <span>Pojedynczy koncert (kwadrat)</span>
           </span>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t th-border">
@@ -3024,26 +3596,46 @@
       const dl = document.getElementById('existingToursDatalist');
       const tours = getUniqueTourNames();
       dl.innerHTML = tours.map((t) => `<option value="${escapeHtml(t)}"></option>`).join('');
+      renderGigBandsQuickInsert();
     }
 
-    function applyClubPreset(clubId) {
-      if (!clubId) return;
-      const club = clubs.find((c) => c.id === clubId);
-      if (!club) return;
-
-      document.getElementById('gigVenue').value = club.name;
-      document.getElementById('gigCity').value = club.city;
-      document.getElementById('gigCountry').value = club.country || 'Polska';
-      document.getElementById('gigLat').value = club.lat;
-      document.getElementById('gigLon').value = club.lon;
-      document.getElementById('gigPasteCoords').value = `${club.lat}, ${club.lon}`;
-      document.getElementById('saveClubToDbCheckbox').checked = false;
-      document.getElementById('gigGeoStatusMsg').textContent = `✅ Wczytano klub z bazy: ${club.name} (${club.city})`;
-
-      checkGigFormProximity();
+    function renderGigBandsQuickInsert() {
+      const wrap = document.getElementById('gigBandsQuickInsert');
+      if (!wrap) return;
+      if (!bands.length) {
+        wrap.innerHTML = '';
+        return;
+      }
+      wrap.innerHTML = bands
+        .slice(0, 6)
+        .map(
+          (b) => `
+          <button
+            type="button"
+            onclick="appendBandToGigWith('${escapeJsAttr(b.name)}')"
+            class="px-2 py-0.5 rounded-md th-card border th-border text-[10px] th-text hover:opacity-90"
+            title="Dodaj ${escapeHtml(b.name)} do pola 'Z kim gramy'"
+          >
+            + ${escapeHtml(b.name)}
+          </button>
+        `
+        )
+        .join('');
     }
 
-    function openGigModalForNew(lat = '', lon = '') {
+    function appendBandToGigWith(bandName) {
+      const inp = document.getElementById('gigBandsWith');
+      if (!inp) return;
+      const parts = inp.value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (!parts.some((p) => p.toLowerCase() === bandName.toLowerCase())) {
+        parts.push(bandName);
+        inp.value = parts.join(', ');
+      }
+    }
+    function openGigModalForNew(lat = '', lon = '', presetDate = '') {
       populateClubPresetsDropdown();
       populateExistingToursDatalist();
 
@@ -3057,7 +3649,7 @@
       document.getElementById('gigVenue').value = '';
       document.getElementById('gigCity').value = '';
       document.getElementById('gigCountry').value = 'Polska';
-      document.getElementById('gigDate').value = '';
+      document.getElementById('gigDate').value = presetDate || '';
       document.getElementById('gigStatus').value = 'negotiating';
       document.getElementById('gigTourName').value = '';
       document.getElementById('gigBandsWith').value = '';
@@ -3070,64 +3662,6 @@
       document.getElementById('gigModalProximityAlert').classList.add('hidden');
       document.getElementById('gigModal').classList.remove('hidden');
     }
-
-    function openGigModalForEdit(gigId) {
-      const gig = gigs.find((g) => g.id === gigId);
-      if (!gig) return;
-
-      populateClubPresetsDropdown();
-      populateExistingToursDatalist();
-
-      document.getElementById('gigModalTitle').textContent = `Edytuj koncert: ${gig.venue || gig.city}`;
-      document.getElementById('gigId').value = gig.id;
-      document.getElementById('gigClubPresetSelect').value = '';
-      document.getElementById('gigGeocodeQuery').value = '';
-      document.getElementById('gigPasteCoords').value = `${gig.lat}, ${gig.lon}`;
-      document.getElementById('gigLat').value = gig.lat;
-      document.getElementById('gigLon').value = gig.lon;
-      document.getElementById('gigVenue').value = gig.venue || '';
-      document.getElementById('gigCity').value = gig.city;
-      document.getElementById('gigCountry').value = gig.country || 'Polska';
-      document.getElementById('gigDate').value = gig.date || '';
-      document.getElementById('gigStatus').value = gig.status;
-      document.getElementById('gigTourName').value = gig.tourName || '';
-      document.getElementById('gigBandsWith').value = gig.bandsWith || '';
-      document.getElementById('gigBandsNeeded').value = gig.bandsNeeded || '';
-      document.getElementById('gigNotes').value = gig.notes || '';
-      document.getElementById('saveClubToDbCheckbox').checked = false;
-      document.getElementById('gigGeoStatusMsg').textContent = 'Możesz zmienić klub z bazy lub skorygować Lat/Lon.';
-
-      document.getElementById('gigModal').classList.remove('hidden');
-      checkGigFormProximity();
-    }
-
-    function closeGigModal() {
-      document.getElementById('gigModal').classList.add('hidden');
-    }
-
-    function parseGigPastedCoords(raw) {
-      const match = raw.trim().match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);
-      if (match) {
-        const lat = parseFloat(match[1]);
-        const lon = parseFloat(match[2]);
-        if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
-          document.getElementById('gigLat').value = lat;
-          document.getElementById('gigLon').value = lon;
-          document.getElementById('gigGeoStatusMsg').textContent = `✅ Rozpoznano współrzędne: ${lat}, ${lon}`;
-          checkGigFormProximity();
-        }
-      }
-    }
-
-    async function searchGigLocationGlobal() {
-      const query = document.getElementById('gigGeocodeQuery').value.trim();
-      const msg = document.getElementById('gigGeoStatusMsg');
-      const btn = document.getElementById('gigSearchGeoBtn');
-
-      if (!query) {
-        msg.textContent = '⚠️ Wpisz nazwę miasta lub klubu (w Polsce lub za granicą).';
-        return;
-      }
 
       btn.disabled = true;
       btn.textContent = 'Szukam...';
@@ -3270,10 +3804,11 @@
         const idx = gigs.findIndex((g) => g.id === id);
         if (idx !== -1) {
           gigs[idx] = { ...gigs[idx], venue, city, country, lat, lon, date, status, tourName, bandsWith, bandsNeeded, notes };
+          saveGigsToStorage(gigs[idx], null);
         }
         showToast(`Zaktualizowano koncert: ${venue || city}`, '✅');
       } else {
-        gigs.push({
+        const newGig = {
           id: 'gig-' + Date.now(),
           venue,
           city,
@@ -3286,21 +3821,22 @@
           bandsWith,
           bandsNeeded,
           notes,
-        });
+        };
+        gigs.push(newGig);
+        saveGigsToStorage(newGig, null);
         showToast(`Dodano koncert: ${venue || city}`, '🎸');
       }
 
-      saveGigsToStorage();
       closeGigModal();
       renderAll();
-      map.setView([lat, lon], 9);
+      if (map) map.setView([lat, lon], 9);
     }
 
     function deleteGig(gigId) {
       const gig = gigs.find((g) => g.id === gigId);
       if (!gig) return;
       gigs = gigs.filter((g) => g.id !== gigId);
-      saveGigsToStorage();
+      saveGigsToStorage(null, gigId);
       renderAll();
       showToast(`Usunięto koncert: ${gig.venue || gig.city}`, '🗑️');
     }
@@ -3497,11 +4033,256 @@
       }
 
       let savedClubId = id;
+      let savedClubObj = null;
       if (id) {
         const idx = clubs.findIndex((c) => c.id === id);
         if (idx !== -1) {
-          clubs[idx] = { id, name, city, country, lat, lon, notes };
+          savedClubObj = { id, name, city, country, lat, lon, notes };
+          clubs[idx] = savedClubObj;
         }
+        showToast(`Zaktualizowano klub: ${name}`, '✅');
+      } else {
+        savedClubId = 'club-' + Date.now();
+        savedClubObj = { id: savedClubId, name, city, country, lat, lon, notes };
+        clubs.push(savedClubObj);
+        showToast(`Dodano klub do bazy: ${name}`, '🏛️');
+      }
+
+      saveClubsToStorage(savedClubObj, null);
+      closeClubModal();
+      renderClubsDirectory();
+
+      if (!document.getElementById('gigModal').classList.contains('hidden')) {
+        populateClubPresetsDropdown();
+        document.getElementById('gigClubPresetSelect').value = savedClubId;
+        applyClubPreset(savedClubId);
+      }
+    }
+
+    function deleteClub(clubId) {
+      const club = clubs.find((c) => c.id === clubId);
+      if (!club) return;
+      clubs = clubs.filter((c) => c.id !== clubId);
+      saveClubsToStorage(null, clubId);
+      renderClubsDirectory();
+      showToast(`Usunięto klub z bazy: ${club.name}`, '🗑️');
+    }
+
+    // =========================================================
+    // 12B. ZARZĄDZANIE BAZĄ ZESPOŁÓW (CRUD)
+    // =========================================================
+    function renderBandsDirectory() {
+      const grid = document.getElementById('bandsGrid');
+      if (!grid) return;
+      const query = (document.getElementById('bandSearchInput')?.value || '').trim().toLowerCase();
+
+      const filtered = bands
+        .filter((b) => {
+          if (!query) return true;
+          return [b.name, b.city, b.country, b.phone, b.email, b.notes]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase()
+            .includes(query);
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full text-center py-10 border border-dashed th-border rounded-2xl th-muted text-sm">
+            Brak zespołów pasujących do wyszukiwania. Kliknij <strong>„+ Dodaj zespół do bazy”</strong>.
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered
+        .map(
+          (band) => `
+          <div class="th-card border rounded-2xl p-4 flex flex-col justify-between gap-3">
+            <div class="space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="font-bold th-text text-base">${escapeHtml(band.name)}</h3>
+                  <p class="text-xs th-accent-text font-medium mt-0.5">
+                    📍 ${escapeHtml(band.city || 'Miasto niepodane')}${band.country ? `, ${escapeHtml(band.country)}` : ''}
+                  </p>
+                </div>
+
+                <div class="flex items-center gap-1 shrink-0">
+                  <button onclick="openBandModalForEdit('${band.id}')" class="p-1.5 rounded-lg th-muted hover:opacity-100 transition" title="Edytuj zespół">
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                  </button>
+                  <button onclick="deleteBand('${band.id}')" class="p-1.5 rounded-lg th-muted hover:text-red-500 transition" title="Usuń zespół">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="th-card-inner border th-border rounded-xl p-2.5 text-xs space-y-1">
+                <div class="th-text"><span class="th-muted">📞 Tel:</span> ${band.phone ? escapeHtml(band.phone) : '<span class="th-muted italic">brak</span>'}</div>
+                <div class="th-text break-all"><span class="th-muted">✉️ E-mail:</span> ${band.email ? escapeHtml(band.email) : '<span class="th-muted italic">brak</span>'}</div>
+              </div>
+
+              ${
+                band.notes
+                  ? `<p class="text-xs th-text leading-relaxed">${escapeHtml(band.notes)}</p>`
+                  : `<p class="text-xs th-muted italic opacity-70">Brak notatek o zespole.</p>`
+              }
+            </div>
+          </div>
+        `
+        )
+        .join('');
+
+      lucide.createIcons();
+    }
+
+    function openBandModalForNew() {
+      document.getElementById('bandModalTitle').textContent = 'Dodaj zespół do Bazy Zespołów';
+      document.getElementById('bandId').value = '';
+      document.getElementById('bandName').value = '';
+      document.getElementById('bandCity').value = '';
+      document.getElementById('bandCountry').value = 'Polska';
+      document.getElementById('bandPhone').value = '';
+      document.getElementById('bandEmail').value = '';
+      document.getElementById('bandNotes').value = '';
+      document.getElementById('bandModal').classList.remove('hidden');
+    }
+
+    function openBandModalForEdit(bandId) {
+      const band = bands.find((b) => b.id === bandId);
+      if (!band) return;
+
+      document.getElementById('bandModalTitle').textContent = `Edytuj zespół: ${band.name}`;
+      document.getElementById('bandId').value = band.id;
+      document.getElementById('bandName').value = band.name;
+      document.getElementById('bandCity').value = band.city || '';
+      document.getElementById('bandCountry').value = band.country || 'Polska';
+      document.getElementById('bandPhone').value = band.phone || '';
+      document.getElementById('bandEmail').value = band.email || '';
+      document.getElementById('bandNotes').value = band.notes || '';
+      document.getElementById('bandModal').classList.remove('hidden');
+    }
+
+    function closeBandModal() {
+      document.getElementById('bandModal').classList.add('hidden');
+    }
+
+    function saveBand(event) {
+      event.preventDefault();
+      const id = document.getElementById('bandId').value;
+      const name = document.getElementById('bandName').value.trim();
+      const city = document.getElementById('bandCity').value.trim();
+      const country = document.getElementById('bandCountry').value.trim() || 'Polska';
+      const phone = document.getElementById('bandPhone').value.trim();
+      const email = document.getElementById('bandEmail').value.trim();
+      const notes = document.getElementById('bandNotes').value.trim();
+
+      if (!name) {
+        showToast('Podaj nazwę zespołu.', '⚠️');
+        return;
+      }
+
+      let savedBandObj = null;
+      if (id) {
+        const idx = bands.findIndex((b) => b.id === id);
+        if (idx !== -1) {
+          savedBandObj = { id, name, city, country, phone, email, notes };
+          bands[idx] = savedBandObj;
+        }
+        showToast(`Zaktualizowano zespół: ${name}`, '✅');
+      } else {
+        savedBandObj = { id: 'band-' + Date.now(), name, city, country, phone, email, notes };
+        bands.push(savedBandObj);
+        showToast(`Dodano zespół do bazy: ${name}`, '🎸');
+      }
+
+      saveBandsToStorage(savedBandObj, null);
+      closeBandModal();
+      renderBandsDirectory();
+      renderGigBandsQuickInsert();
+    }
+
+    function deleteBand(bandId) {
+      const band = bands.find((b) => b.id === bandId);
+      if (!band) return;
+      bands = bands.filter((b) => b.id !== bandId);
+      saveBandsToStorage(null, bandId);
+      renderBandsDirectory();
+      renderGigBandsQuickInsert();
+      showToast(`Usunięto zespół z bazy: ${band.name}`, '🗑️');
+    }
+
+    // =========================================================
+    // 13. EKSPORT / IMPORT JSON ORAZ RESET DO DANYCH PRZYKŁADOWYCH
+    // =========================================================
+    function exportAllJSON() {
+      const payload = {
+        app: 'TourPlanner',
+        exportedAt: new Date().toISOString(),
+        gigs,
+        clubs,
+        bands,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tourplanner-zespol-${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Pobrano kopię zapasową (.json) — możesz przesłać zespołowi!', '📤');
+    }
+
+    function importAllJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (Array.isArray(parsed)) {
+            gigs = parsed;
+          } else {
+            if (Array.isArray(parsed.gigs)) gigs = parsed.gigs;
+            if (Array.isArray(parsed.clubs)) clubs = parsed.clubs;
+            if (Array.isArray(parsed.bands)) bands = parsed.bands;
+          }
+          saveGigsToStorage();
+          saveClubsToStorage();
+          saveBandsToStorage();
+          renderAll();
+          if (activeMainTab === 'clubs') renderClubsDirectory();
+          if (activeMainTab === 'bands') renderBandsDirectory();
+          closeSettingsModal();
+          showToast(`Zaimportowano ${gigs.length} koncertów, ${clubs.length} klubów i ${bands.length} zespołów!`, '📥');
+        } catch (err) {
+          showToast('Błąd odczytu pliku .json. Sprawdź poprawność pliku.', '❌');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function resetToDemoData() {
+      gigs = getDefaultGigs();
+      clubs = getDefaultClubs();
+      bands = getDefaultBands();
+      saveGigsToStorage();
+      saveClubsToStorage();
+      saveBandsToStorage();
+      document.getElementById('tourFilterSelect').value = 'ALL';
+      document.getElementById('statusFilterSelect').value = 'ALL';
+      document.getElementById('gigSearchInput').value = '';
+      resetTimeFilters();
+      if (activeMainTab === 'clubs') renderClubsDirectory();
+      if (activeMainTab === 'bands') renderBandsDirectory();
+      if (map) map.setView([51.2, 18.5], 6);
+      closeSettingsModal();
+      showToast('Przywrócono przykładowe dane koncertów, klubów i zespołów.', '🔄');
+    }
         showToast(`Zaktualizowano klub: ${name}`, '✅');
       } else {
         savedClubId = 'club-' + Date.now();
