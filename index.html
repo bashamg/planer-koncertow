@@ -2604,7 +2604,10 @@
         mapEl.classList.add('hidden');
         calEl.classList.remove('hidden');
         if (fitBtn) fitBtn.classList.add('hidden');
-        if (legendEl) legendEl.classList.add('hidden');
+        if (legendEl) {
+          legendEl.classList.remove('sm:flex');
+          legendEl.classList.add('hidden');
+        }
 
         if (calToolbarSlot && subviewSwitchBox && toggleListBtn) {
           calToolbarSlot.appendChild(subviewSwitchBox);
@@ -2630,7 +2633,9 @@
         calEl.classList.add('hidden');
         mapEl.classList.remove('hidden');
         if (fitBtn) fitBtn.classList.remove('hidden');
-        if (legendEl) legendEl.classList.remove('hidden');
+        if (legendEl) {
+          legendEl.classList.add('hidden', 'sm:flex');
+        }
 
         if (floatingControls) {
           floatingControls.classList.remove('hidden');
