@@ -1858,94 +1858,8 @@
       };
     }
 
-    /**
-     * Liczy hasz SHA-256 podanego ciągu znaków w przeglądarce (Web Crypto API z bezpiecznym fallbackiem).
-     */
-    async function computeSha256Hex(plainText) {
-      try {
-        if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
-          const encoded = new TextEncoder().encode(plainText);
-          const hashBuffer = await window.crypto.subtle.digest('SHA-256', encoded);
-          const hex = Array.from(new Uint8Array(hashBuffer))
-            .map((b) => b.toString(16).padStart(2, '0'))
-            .join('');
-          if (hex && hex.length === 64) {
-            return hex;
-          }
-        }
-      } catch (e) {
-        // Fallback dla iframe/sandbox lub kontekstu bez WebCrypto
-      }
-      return fallbackSha256(plainText);
-    }
-
-    function fallbackSha256(ascii) {
-      function rightRotate(value, amount) {
-        return (value >>> amount) | (value << (32 - amount));
-      }
-      const mathPow = Math.pow;
-      const maxWord = mathPow(2, 32);
-      let result = '';
-      const words = [];
-      const asciiBitLength = ascii.length * 8;
-      const hash = [
-        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
-      ];
-      const k = [
-        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
-      ];
-      ascii += '\x80';
-      while ((ascii.length % 64) - 56) ascii += '\x00';
-      for (let i = 0; i < ascii.length; i++) {
-        const j = ascii.charCodeAt(i);
-        if (j >> 8) return '';
-        words[i >> 2] |= j << (((3 - i) % 4) * 8);
-      }
-      words[words.length] = (asciiBitLength / maxWord) | 0;
-      words[words.length] = asciiBitLength;
-
-      for (let j = 0; j < words.length; ) {
-        const w = words.slice(j, (j += 16));
-        const oldHash = hash.slice(0);
-        for (let i = 0; i < 64; i++) {
-          if (i >= 16) {
-            const s0 = rightRotate(w[i - 15], 7) ^ rightRotate(w[i - 15], 18) ^ (w[i - 15] >>> 3);
-            const s1 = rightRotate(w[i - 2], 17) ^ rightRotate(w[i - 2], 19) ^ (w[i - 2] >>> 10);
-            w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
-          }
-          const ch = (hash[4] & hash[5]) ^ (~hash[4] & hash[6]);
-          const maj = (hash[0] & hash[1]) ^ (hash[0] & hash[2]) ^ (hash[1] & hash[2]);
-          const sigma0 = rightRotate(hash[0], 2) ^ rightRotate(hash[0], 13) ^ rightRotate(hash[0], 22);
-          const sigma1 = rightRotate(hash[4], 6) ^ rightRotate(hash[4], 11) ^ rightRotate(hash[4], 25);
-          const t1 = (hash[7] + sigma1 + ch + k[i] + w[i]) | 0;
-          const t2 = (sigma0 + maj) | 0;
-          hash.unshift((t1 + t2) | 0);
-          hash[4] = (hash[4] + t1) | 0;
-          hash.pop();
-        }
-        for (let i = 0; i < 8; i++) {
-          hash[i] = (hash[i] + oldHash[i]) | 0;
-        }
-      }
-      for (let i = 0; i < 8; i++) {
-        for (let j = 3; j + 1; j--) {
-          const b = (hash[i] >> (j * 8)) & 255;
-          result += (b < 16 ? 0 : '') + b.toString(16);
-        }
-      }
-      return result;
-    }
-
     // =========================================================
-    // 5. INICJALIZACJA, AUTORYZACJA ZESPOŁU I SYNCHRONIZACJA SUPABASE
+    // 5. INICJALIZACJA I SYNCHRONIZACJA SUPABASE (BEZ BRAMKI HASŁA)
     // =========================================================
     window.onload = function () {
       loadPreferencesFromStorage();
@@ -1953,103 +1867,10 @@
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
         lucide.createIcons();
       }
-
-      if (isTeamAuthenticated()) {
-        unlockAndStartApp();
-      } else {
-        document.getElementById('authGateOverlay').classList.remove('hidden');
-        setTimeout(() => {
-          const inp = document.getElementById('teamPasswordInput');
-          if (inp) inp.focus();
-        }, 80);
-      }
+      unlockAndStartApp();
     };
 
-    function isTeamAuthenticated() {
-      try {
-        return (
-          localStorage.getItem(STORAGE_AUTH_KEY) === 'granted' ||
-          sessionStorage.getItem(STORAGE_AUTH_KEY) === 'granted'
-        );
-      } catch (e) {
-        return false;
-      }
-    }
-
-    function togglePasswordVisibility() {
-      const inp = document.getElementById('teamPasswordInput');
-      const icon = document.getElementById('passwordEyeIcon');
-      if (inp.type === 'password') {
-        inp.type = 'text';
-        if (icon) icon.setAttribute('data-lucide', 'eye-off');
-      } else {
-        inp.type = 'password';
-        if (icon) icon.setAttribute('data-lucide', 'eye');
-      }
-      if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        lucide.createIcons();
-      }
-    }
-
-    async function handleTeamLogin(event) {
-      if (event) event.preventDefault();
-      const inputEl = document.getElementById('teamPasswordInput');
-      const entered = (inputEl ? inputEl.value : '').trim();
-      const remember = document.getElementById('rememberDeviceCheckbox')?.checked;
-      const errBox = document.getElementById('authErrorMsg');
-
-      try {
-        const enteredHash = await computeSha256Hex(entered);
-        if (enteredHash === TEAM_PASSWORD_SHA256) {
-          if (errBox) errBox.classList.add('hidden');
-          try {
-            if (remember) {
-              localStorage.setItem(STORAGE_AUTH_KEY, 'granted');
-            } else {
-              sessionStorage.setItem(STORAGE_AUTH_KEY, 'granted');
-            }
-          } catch (e) {
-            // Ignoruj ograniczenia storage w trybie prywatnym / iframe
-          }
-          await unlockAndStartApp();
-        } else {
-          if (errBox) {
-            errBox.textContent = '❌ Nieprawidłowe hasło zespołu. Spróbuj ponownie.';
-            errBox.classList.remove('hidden');
-          }
-          if (inputEl) {
-            inputEl.focus();
-            inputEl.select();
-          }
-        }
-      } catch (err) {
-        if (errBox) {
-          errBox.textContent = '⚠️ Błąd weryfikacji hasła: ' + (err && err.message ? err.message : err);
-          errBox.classList.remove('hidden');
-        }
-      }
-    }
-
-    function logoutTeam() {
-      try {
-        localStorage.removeItem(STORAGE_AUTH_KEY);
-        sessionStorage.removeItem(STORAGE_AUTH_KEY);
-      } catch (e) {
-        // Ignoruj
-      }
-      closeSettingsModal();
-      document.getElementById('teamPasswordInput').value = '';
-      document.getElementById('authErrorMsg').classList.add('hidden');
-      document.getElementById('authGateOverlay').classList.remove('hidden');
-      if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        lucide.createIcons();
-      }
-      showToast('Wylogowano z sesji zespołu.', '🔒');
-    }
-
     async function unlockAndStartApp() {
-      document.getElementById('authGateOverlay').classList.add('hidden');
-
       if (!appInitialized) {
         appInitialized = true;
         loadDataFromStorage();
@@ -2065,151 +1886,8 @@
           lucide.createIcons();
         }
       }
-      ascii += '\x80';
-      while ((ascii.length % 64) - 56) ascii += '\x00';
-      for (let i = 0; i < ascii.length; i++) {
-        const j = ascii.charCodeAt(i);
-        if (j >> 8) return '';
-        words[i >> 2] |= j << (((3 - i) % 4) * 8);
-      }
-      words[words.length] = (asciiBitLength / maxWord) | 0;
-      words[words.length] = asciiBitLength;
 
-      for (let j = 0; j < words.length; ) {
-        const w = words.slice(j, (j += 16));
-        const oldHash = hash.slice(0);
-        for (let i = 0; i < 64; i++) {
-          if (i >= 16) {
-            const s0 = rightRotate(w[i - 15], 7) ^ rightRotate(w[i - 15], 18) ^ (w[i - 15] >>> 3);
-            const s1 = rightRotate(w[i - 2], 17) ^ rightRotate(w[i - 2], 19) ^ (w[i - 2] >>> 10);
-            w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
-          }
-          const ch = (hash[4] & hash[5]) ^ (~hash[4] & hash[6]);
-          const maj = (hash[0] & hash[1]) ^ (hash[0] & hash[2]) ^ (hash[1] & hash[2]);
-          const sigma0 = rightRotate(hash[0], 2) ^ rightRotate(hash[0], 13) ^ rightRotate(hash[0], 22);
-          const sigma1 = rightRotate(hash[4], 6) ^ rightRotate(hash[4], 11) ^ rightRotate(hash[4], 25);
-          const t1 = (hash[7] + sigma1 + ch + k[i] + w[i]) | 0;
-          const t2 = (sigma0 + maj) | 0;
-          hash = [(t1 + t2) | 0].concat(hash);
-          hash[4] = (hash[4] + t1) | 0;
-          hash.pop();
-        }
-        for (let i = 0; i < 8; i++) {
-          hash[i] = (hash[i] + oldHash[i]) | 0;
-        }
-      }
-      for (let i = 0; i < 8; i++) {
-        for (let j = 3; j + 1; j--) {
-          const b = (hash[i] >> (j * 8)) & 255;
-          result += (b < 16 ? 0 : '') + b.toString(16);
-        }
-      }
-      fallbackSha256.h = undefined;
-      return result;
-    }
-
-    // =========================================================
-    // 5. INICJALIZACJA, AUTORYZACJA ZESPOŁU I SYNCHRONIZACJA SUPABASE
-    // =========================================================
-    window.onload = function () {
-      loadPreferencesFromStorage();
-      applyUiTheme(activeUiThemeId, false);
-      lucide.createIcons();
-
-      if (isTeamAuthenticated()) {
-        unlockAndStartApp();
-      } else {
-        document.getElementById('authGateOverlay').classList.remove('hidden');
-        setTimeout(() => {
-          const inp = document.getElementById('teamPasswordInput');
-          if (inp) inp.focus();
-        }, 80);
-      }
-    };
-
-    function isTeamAuthenticated() {
-      try {
-        return (
-          localStorage.getItem(STORAGE_AUTH_KEY) === 'granted' ||
-          sessionStorage.getItem(STORAGE_AUTH_KEY) === 'granted'
-        );
-      } catch (e) {
-        return false;
-      }
-    }
-
-    function togglePasswordVisibility() {
-      const inp = document.getElementById('teamPasswordInput');
-      const icon = document.getElementById('passwordEyeIcon');
-      if (inp.type === 'password') {
-        inp.type = 'text';
-        icon.setAttribute('data-lucide', 'eye-off');
-      } else {
-        inp.type = 'password';
-        icon.setAttribute('data-lucide', 'eye');
-      }
-      lucide.createIcons();
-    }
-
-    async function handleTeamLogin(event) {
-      event.preventDefault();
-      const entered = document.getElementById('teamPasswordInput').value;
-      const remember = document.getElementById('rememberDeviceCheckbox').checked;
-      const errBox = document.getElementById('authErrorMsg');
-
-      const enteredHash = await computeSha256Hex(entered);
-      if (enteredHash === TEAM_PASSWORD_SHA256) {
-        errBox.classList.add('hidden');
-        try {
-          if (remember) {
-            localStorage.setItem(STORAGE_AUTH_KEY, 'granted');
-          } else {
-            sessionStorage.setItem(STORAGE_AUTH_KEY, 'granted');
-          }
-        } catch (e) {
-          // Ignoruj ograniczenia storage
-        }
-        await unlockAndStartApp();
-      } else {
-        errBox.classList.remove('hidden');
-        document.getElementById('teamPasswordInput').focus();
-        document.getElementById('teamPasswordInput').select();
-      }
-    }
-
-    function logoutTeam() {
-      try {
-        localStorage.removeItem(STORAGE_AUTH_KEY);
-        sessionStorage.removeItem(STORAGE_AUTH_KEY);
-      } catch (e) {
-        // Ignoruj
-      }
-      closeSettingsModal();
-      document.getElementById('teamPasswordInput').value = '';
-      document.getElementById('authErrorMsg').classList.add('hidden');
-      document.getElementById('authGateOverlay').classList.remove('hidden');
-      lucide.createIcons();
-      showToast('Wylogowano z sesji zespołu.', '🔒');
-    }
-
-    async function unlockAndStartApp() {
-      document.getElementById('authGateOverlay').classList.add('hidden');
-
-      if (!appInitialized) {
-        appInitialized = true;
-        loadDataFromStorage();
-        initMap();
-        applyMapStyle(activeMapStyleId, false);
-        updateActiveStyleSummary();
-        updateClubsBadge();
-        updateBandsBadge();
-        populateTourFilterSelect();
-        populateYearFilterSelect();
-        renderAll();
-        lucide.createIcons();
-      }
-
-      // Wymuś przeliczenie wymiarów mapy po odblokowaniu widoku
+      // Wymuś przeliczenie wymiarów mapy po załadowaniu widoku
       setTimeout(() => {
         if (map) {
           map.invalidateSize();
@@ -4538,45 +4216,29 @@
     // =========================================================
     // 14. FUNKCJE POMOCNICZE
     // =========================================================
-    // 4. STAN I KONFIGURACJA 3 TABEL SUPABASE
-    // =========================================================
-    const STORAGE_GIGS_KEY = 'tourplanner_gigs_v2';
-    const STORAGE_CLUBS_KEY = 'tourplanner_clubs_v2';
-    const STORAGE_BANDS_KEY = 'tourplanner_bands_v1';
-    const STORAGE_PREFS_KEY = 'tourplanner_prefs_v1';
-
-    const SUPABASE_URL = 'https://lyshrizbchrebpghswpl.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_kagg_acAkyqWuDX0Uno1aw_CGS0U2aT';
-    const LEGACY_STATE_TABLE = 'app_state';
-    const LEGACY_STATE_ROW_ID = 'main_band_state';
-
-    let supabaseClient = null;
-// ... existing code ... -->
-    function mapDbRowToBand(row) {
-      return {
-        id: String(row.id),
-        name: row.name || '',
-        city: row.city || '',
-        country: row.country || 'Polska',
-        phone: row.phone || '',
-        email: row.email || '',
-        notes: row.notes || '',
-      };
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
     }
 
-    // =========================================================
-    // 5. INICJALIZACJA I SYNCHRONIZACJA SUPABASE (BEZ BRAMKI HASŁA)
-    // =========================================================
-    window.onload = function () {
-      loadPreferencesFromStorage();
-      applyUiTheme(activeUiThemeId, false);
-      lucide.createIcons();
-      unlockAndStartApp();
-    };
+    function escapeJsAttr(str) {
+      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
 
-    async function unlockAndStartApp() {
-      if (!appInitialized) {
-        appInitialized = true;
-        loadDataFromStorage();
-        initMap();
-// ... existing code ... -->
+    let toastTimer;
+    function showToast(msg, icon = '✅') {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastIcon').textContent = icon;
+      document.getElementById('toastText').textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 3600);
+    }
+  </script>
+</body>
+</html>
